@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {lighting} from './lighting.js'
 import {studio} from './studio.js'
+import {studyCamera} from './air-study.js'
 import {createWind} from './wind.js'
 import {offset} from './motion.js'
 const V=T.Vector3,up=new V(0,1,0),pivot=new V(2.342,.965,0),Z=new V(0,0,1)
@@ -14,7 +15,7 @@ export function viewer(K,canvas,ui){
  const platform=env.present(car)
  const ambient={value:1}
  lighting(K,env,ambient)
- let tunnel=null,wind=false,paused=reduce,layer='all',airSpeed=200,night=0,asleep=false
+ let tunnel=null,pair=false,windFrame=null,wind=false,paused=reduce,layer='all',airSpeed=200,night=0,asleep=false
  const controls=new OrbitControls(cam,canvas)
  controls.minDistance=.052;controls.maxDistance=42
  controls.enableDamping=false;controls.rotateSpeed=.72;controls.zoomSpeed=1.18;controls.panSpeed=.75;controls.zoomToCursor=true
@@ -22,6 +23,7 @@ export function viewer(K,canvas,ui){
  let placed=false,shot=null,helmet=true,progress=0,goal=0,drs=0,flap=0,cut=false,scope=null,solo=null,focus=null,view='iso',levelTween,move,drsTween,orbit=false
  let stop=null,W,H,tick=0,prevTime=0,inside=false,baseDist=1
  const request=()=>{if(!tick&&!asleep&&!document.hidden)tick=requestAnimationFrame(loop)}
+ const hood=[]
  const partBox=new Map(),sample=new Map()
  for(const p of parts){
    const b=new T.Box3().setFromObject(p,true);partBox.set(p,b)
@@ -29,6 +31,7 @@ export function viewer(K,canvas,ui){
    p.traverse(o=>{
      if(!o.isMesh)return
      node.set(o,p)
+     if(o.userData.underHelmet)hood.push(o)
      const attr=o.geometry.attributes.position
      const each=Math.max(1,Math.floor(attr.count/80))
      for(let i=0;i<attr.count;i+=each)pts.push(new V().fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld))
@@ -47,10 +50,11 @@ export function viewer(K,canvas,ui){
      if(/^upright/.test(id))for(const key of ['caliper','disc'])exposed.add(key+corner)
    }
    if(['harness','seat','padding','steeringColumn'].includes(id)){
-     for(const key of ['halo','helmet','visor'])exposed.add(key)
+     for(const key of ['halo','helmet','driver','visor'])exposed.add(key)
      if(id==='steeringColumn')for(const key of ['monocoque','steeringWheel','nose','sensor','padding'])exposed.add(key)
    }
-   if(id==='powerStore'||id==='powerHV')for(const u of ['seat','helmet','padding','harness','monocoque'])exposed.add(u)
+   if(id==='driver')for(const key of ['halo','visor'])exposed.add(key)
+   if(id==='powerStore'||id==='powerHV')for(const u of ['seat','helmet','driver','padding','harness','monocoque'])exposed.add(u)
    if(/^power(Bank|Head|Block|K|H|Exhaust)/.test(id)){
      for(const u of ['powerCoolerL','powerCoolerR','powerPlenum','powerPipes'])exposed.add(u)
      if(/^power(Bank|Block)/.test(id))for(const u of ['powerHeadL','powerHeadR','powerExhaustL','powerExhaustR'])exposed.add(u)
@@ -59,17 +63,20 @@ export function viewer(K,canvas,ui){
    if(id==='crash')for(const u of ['rearMain','rearEnd','drs','wingPylons'])exposed.add(u)
  }
  function visible(p){
-   if(solo)return solo===p
+   if(stop?.macro?.id==='suit')return p.name==='driver'||p.name==='helmet'
+   if(stop?.macro?.id==='hands'&&['helmet','halo','visor','padding'].includes(p.name))return false
+   if(solo)return solo===p||(solo.name==='driver'&&p.name==='helmet')
    if(scope)return p.userData.cat===scope
    if(p===focus)return true
    if(placed&&exposed.has(p.name))return false
-   if(p.name==='helmet')return helmet&&!inside&&!cut&&!stop?.inSeat
+   if(p.name==='driver')return (helmet||focus?.name==='driver')&&!cut&&!stop?.inSeat&&(!inside||hood.length>0)
+   if(p.name==='helmet')return (helmet||focus?.name==='driver')&&!inside&&!cut&&!stop?.inSeat
    return !cut||!shell.has(p.name)
  }
  const position=(p,t,amount)=>{
    // In the assembly viewer the intermediate separation is redundant.
    // Move from the attachment points directly to the component positions.
-   const v=scope?new V(...offset(p,1)).multiplyScalar(ease(t)):new V(...offset(p,t))
+   const v=solo?.name==='driver'?new V():scope?new V(...offset(p,1)).multiplyScalar(ease(t)):new V(...offset(p,t))
    if(p.name==='drs')v.add(pivot).sub(pivot.clone().applyAxisAngle(Z,-.46*amount));return v}
  function place(){
   const field=shot?cam.fov:inside?T.MathUtils.clamp(2*Math.atan(.465/cam.aspect)*180/Math.PI,55,103):stop?.inSeat?T.MathUtils.clamp(2*Math.atan(.495/cam.aspect)*180/Math.PI,35,110):21
@@ -83,10 +90,11 @@ export function viewer(K,canvas,ui){
   for(const p of parts){
    p.visible=visible(p);p.position.copy(position(p,progress,drs));p.rotation.z=p.name==='drs'?-.46*drs:0
   }
+   for(const mesh of hood)mesh.visible=!inside&&stop?.macro?.id!=='hands'
    K.setRearActuator(drs)
    if(shot)K.align(shot)
-  ambient.value=(scope||solo||cut)?0:1-ease(Math.min(1,progress/.36))
-  shadow.visible=!scope&&!solo&&progress<.29
+  ambient.value=(scope||solo||cut||stop?.macro?.id==='suit')?0:1-ease(Math.min(1,progress/.36))
+  shadow.visible=!scope&&!solo&&stop?.macro?.id!=='suit'&&progress<.29
   env.pose(ambient.value,progress,drs)
   car.updateMatrixWorld(true)
  }
@@ -101,9 +109,7 @@ export function viewer(K,canvas,ui){
  function presetVec(key){
    if(key==='iso'){
      if(wind){
-       const dirs=cam.aspect<.85?{all:[-1.29,.88,.93],floor:[-.49,-1,.38],wing:[1.12,.68,.92]}
-         :{all:[-.405,.334,1],floor:[-.075,-1,.43],wing:[.47,.33,1]}
-       return new V(...dirs[layer]).normalize()
+       return cam.aspect<.85?new V(-1.29,.88,.93).normalize():new V(-.405,.334,1).normalize()
      }
      if(cam.aspect<.78&&!ui.panel()) return new V(-1.27,.83,1).normalize()
      if(cam.aspect<1.12)return new V(-.81,.47,1).normalize()
@@ -112,7 +118,8 @@ export function viewer(K,canvas,ui){
  }
  function aimFor(p){
   const c=p.userData.cat,sign=centerOf(p).z<0?-1:1
-  if(p.name==='steeringWheel')return new V(1,.37,.025)
+  if(p.name==='driver')return new V(-.83,.487,1.12)
+   if(p.name==='steeringWheel')return new V(1,.37,.025)
   if(c==='floor')return new V(-.27,-1,.26)
   if(c==='wheels'||c==='suspension')return new V(-.47,.38,1.2*sign)
   if(c==='rearWing')return new V(.62,.46,.32)
@@ -121,6 +128,7 @@ export function viewer(K,canvas,ui){
  }
  // Find the minimum frustum fitting the projected surface samples, adjusting for depth.
  function fit(dir,at=goal,which=null){
+   if(wind&&view==='iso'&&layer!=='all')return studyCamera(layer,W,H,cam,windFrame,pair)
    dir=dir.clone().normalize()
    const right=up.clone().cross(dir).normalize(),y=dir.clone().cross(right)
    const narrow=W<680
@@ -133,6 +141,7 @@ export function viewer(K,canvas,ui){
    }
    if(solo||which){rw=narrow?.76:.68;rh=compact?.54:.56}
    if(ui.panel()&&cam.aspect<.98)rh=.635
+   if(stop?.macro?.id==='suit'){rw=narrow?.83:.74;rh=compact?.545:.608}
    if(wind){
      rw=layer==='all'?(narrow?.81:.706):(narrow?.855:.762)
      rh=layer==='floor'?.57:(compact?.57:.56)
@@ -172,7 +181,6 @@ export function viewer(K,canvas,ui){
    }
    const dist=Math.max(.085,r-z0)
    const target=right.multiplyScalar(h).addScaledVector(y,v0).addScaledVector(dir,z0)
-   if(wind&&view==='iso'&&layer==='wing'&&cam.aspect>=.85)target.x+=.31
    return {dir,dist,target}
  }
  function jump(end,duration=660){
@@ -191,12 +199,12 @@ export function viewer(K,canvas,ui){
    request()
  }
  function setSpin(state){
-   orbit=state;ui.spin(orbit);if(orbit&&stop&&!stop.inSeat){stop=null;place()}
+   orbit=state;ui.spin(orbit);if(orbit&&stop&&!stop.inSeat&&stop.macro?.id!=='suit'){stop=null;place()}
    if(orbit&&inside){orbit=false;pose('iso',0);orbit=true;ui.spin(true)}
    if(orbit){inside=false;move=null;view='free';ui.pose(view);sync();request()}
  }
  function sync(){
-   ui.state({progress,goal,cut,scope,solo,focus,view,flap,inside,shot,wind,layer,paused,airSpeed,orbit,wingClose:!!(wind&&stop?.flapView),macro:stop?.macro})
+   ui.state({progress,goal,cut,scope,solo,focus,view,flap,inside,shot,wind,layer,paused,airSpeed,orbit,pair,macro:stop?.macro})
  }
  function zoom(f){
    move=null;setSpin(false)
@@ -246,6 +254,7 @@ export function viewer(K,canvas,ui){
    if(p.userData.cat==='frontWing')dir=new V(-.91,.52,.545*sign).normalize()
    if(/^floorFence/.test(p.name))dir=new V(-.89,-.336,.45*sign).normalize()
    if(['harness','seat','padding','haloMount'].includes(p.name))dir=new V(-.135,1,.25).normalize()
+   if(p.name==='driver')dir=new V(-.66,.92,.62).normalize()
    if(p.name==='steeringColumn')dir=new V(-.56,.75,.6).normalize()
    if(p.name==='bonnet'||p.name==='airbox')dir=new V(-.125,.135,sign).normalize()
    const pose=fit(dir,0,p)
@@ -290,20 +299,23 @@ export function viewer(K,canvas,ui){
    if(local){sync();request();return}
    view='iso';ui.pose(view);sync();jump(fit(cut?new V(-.4,.65,1):presetVec('iso')));request()
  }
- function switchDRS(){
-   // On the default wing camera, follow the first DRS command to the
-   // slot. Further switches retain the exact same view for comparison.
-   const follow=wind&&layer==='wing'&&view==='iso'&&!orbit&&
-     (move||Math.abs(cam.position.distanceTo(controls.target)/baseDist-1)<.005)
-   if(follow){
-     view='free';ui.pose(view)
-     stop={target:[2.185,.905,0],dir:[1,.088,.56],width:1.30,flapView:true}
-     jump(stationPose(),805)
+ function setWing(open){
+   const value=+!!open
+   if(pair){
+     flap=drs=value;drsTween=null
+     windMode(true,'rear',false)
+     return
    }
-   flap=1-flap
-   drsTween={from:drs,start:performance.now()+(follow&&!reduce?515:0),duration:reduce?1:500}
+   // When the rear is a few dozen pixels wide, get close enough to see
+   // the linkage first. Repeated toggles then preserve the user's orbit.
+   const approach=wind&&layer==='all'
+   if(approach)windMode(true,'rear')
+   if(flap===value)return
+   flap=value
+   drsTween={from:drs,start:performance.now()+(approach&&!reduce?440:0),duration:reduce?1:wind?840:500}
    sync();request()
  }
+ function switchDRS(){setWing(!flap)}
  function driver(){
    clear(false);levelTween=null;goal=progress=0;place()
    setSpin(false);view='free';inside=true;place();sync();ui.pose('driver')
@@ -312,6 +324,7 @@ export function viewer(K,canvas,ui){
  }
  function stationPose(){
    const {target,dir,width}=stop
+   if(stop.macro?.id==='suit')return fit(new V(...dir),0)
    const size=width*Math.max(1,(stop.macro?1/.635:1.40)/cam.aspect)
    return {target:new V(...target),dir:new V(...dir).normalize(),dist:size/(2*Math.tan(cam.fov*Math.PI/360))}
  }
@@ -370,10 +383,11 @@ export function viewer(K,canvas,ui){
  function adjust(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h||w===W&&h===H)return
-   W=w;H=h;cam.aspect=w/h;cam.updateProjectionMatrix()
+   W=w;H=h;sizeWind()
    render.setPixelRatio(Math.min(2.5,Math.max(1.45,devicePixelRatio),Math.max(1,Math.sqrt(3600000/(W*H)))))
    render.setSize(W,H,false)
    if(shot){frameShot();return}
+   if(pair&&view!=='iso'){view='iso';setSpin(false);ui.pose(view)}
    if(stop){place();jump(stationPose(),0);return}
    if(inside){place();request();return}
    if(focus&&placed&&!solo&&!scope&&goal===0){jump(mountedPose(focus),0);return}
@@ -384,13 +398,21 @@ export function viewer(K,canvas,ui){
  resized.observe(canvas)
  controls.addEventListener('start',()=>{move=null;setSpin(false);ui.out()})
  controls.addEventListener('change',request)
- const userMoved=()=>{if(inside){sync();return}view='free';inside=false;ui.pose(view);sync()}
+ const userMoved=()=>{if(wind)ui.air.annotate(cam,false);if(inside){sync();return}view='free';inside=false;ui.pose(view);sync()}
  let lastPoint=null,lastHit=0
  function pick(e){
   let rect=canvas.getBoundingClientRect()
   ray.setFromCamera({x:(e.clientX-rect.left)/W*2-1,y:1-(e.clientY-rect.top)/H*2},cam)
   const hits=ray.intersectObjects(parts.filter(p=>p.visible),true)
-  return hits.length?node.get(hits[0].object):null
+  if(!hits.length)return null
+  const p=node.get(hits[0].object)
+  if(!wind||!p)return p
+  // In the full wind view use anatomical regions. A hit on a tyre or
+  // the cockpit still gives a new visitor the neighbouring airflow lesson.
+  const cat=p.userData.cat
+  const key={frontWing:'front',rearWing:'rear',sidepods:'side',floor:'floor'}[cat]
+  const {x,y}=hits[0].point
+  return key||(x< -1.38?'front':x>1.41?'rear':y<.15?'floor':'side')
  }
  canvas.addEventListener('pointerdown',e=>{lastPoint=e.button===0&&e.isPrimary?[e.clientX,e.clientY]:null})
  canvas.addEventListener('pointermove',e=>{
@@ -401,7 +423,7 @@ export function viewer(K,canvas,ui){
     }
     return
    }
-   if(wind||e.pointerType==='touch'||orbit||levelTween||move||performance.now()-lastHit<86)return
+   if((wind&&layer!=='all')||e.pointerType==='touch'||orbit||levelTween||move||performance.now()-lastHit<86)return
    lastHit=performance.now();let p=pick(e)
    canvas.style.cursor=p?'pointer':'grab';if(p)ui.over(p,e);else ui.out()
  })
@@ -411,9 +433,10 @@ export function viewer(K,canvas,ui){
    const start=lastPoint;lastPoint=null
    if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
    ui.out()
-   if(wind||inside||levelTween)return
-   let p=pick(e);if(!p)return
-   ui.select(p)
+   if((wind&&(layer!=='all'||move))||inside||levelTween)return
+   const p=pick(e);if(!p)return
+   if(wind)windMode(true,p)
+   else ui.select(p)
  })
  canvas.addEventListener('pointercancel',()=>{lastPoint=null})
  function nudge(x,y){
@@ -422,7 +445,15 @@ export function viewer(K,canvas,ui){
    a.theta+=x;a.phi=Math.max(.001,Math.min(Math.PI-.001,a.phi+y))
    cam.position.setFromSpherical(a).add(controls.target);controls.update();userMoved()
  }
- function windMode(enable,next=layer,fitCamera=true){
+ function sizeWind(){
+   windFrame=wind?ui.air.measure(W,H):null
+   cam.aspect=pair?windFrame.w/windFrame.h:W/H
+   cam.updateProjectionMatrix()
+   if(!inside&&!shot)controls.zoomToCursor=!pair
+ }
+ function windMode(enable,next=layer,compare=false){
+   const wasPair=pair
+   pair=!!(enable&&compare&&next==='rear')
    if(enable){
      if(!tunnel){
        tunnel=createWind({scene,car,parts,renderer:render,camera:cam,
@@ -438,11 +469,41 @@ export function viewer(K,canvas,ui){
      layer=next;wind=true
      canvas.style.cursor='grab';ui.out()
      tunnel.setLayer(layer);tunnel.setEnabled(true)
-     if(fitCamera)pose('iso',735)
+     if(pair||wasPair){
+       drs=flap;drsTween=null
+       env.invalidate()
+     }
+     sync();sizeWind()
+     pose('iso',pair||wasPair?0:740)
    }else if(wind){
      wind=false;move=null;tunnel.setEnabled(false)
+     sizeWind();place();env.invalidate()
    }
    sync();request()
+ }
+ // Two renders of one scene. Change only the moving flap, the actuator
+ // and the field endpoint between the passes. Advance tracer time once.
+ const blade=parts.find(p=>p.name==='drs')
+ function renderTwins(dt){
+   const {w,h,tall,top}=windFrame
+   const auto=render.autoClear,refresh=render.shadowMap.needsUpdate
+   render.autoClear=false
+   render.clear()
+   render.setScissorTest(true)
+   for(let n=0;n<2;n++){
+     const x=tall?0:n*w,y=H-top-(tall?n+1:1)*h
+     render.setViewport(x,y,w,h)
+     render.setScissor(x,y,w,h)
+     blade.position.copy(position(blade,0,n))
+     blade.rotation.z=-.46*n
+     env.flapShadow(n,refresh)
+     K.setRearActuator(n)
+     tunnel.update(n?0:dt,n,w,h)
+     render.render(scene,cam)
+   }
+   env.flapShadow(false)
+   render.setScissorTest(false);render.setViewport(0,0,W,H)
+   render.autoClear=auto
  }
  function windPause(value){
    paused=!!value;tunnel?.setPaused(paused);sync();request()
@@ -493,13 +554,18 @@ export function viewer(K,canvas,ui){
   const lightingTarget=wind?1:0
   night=reduce?lightingTarget:T.MathUtils.damp(night,lightingTarget,9,dt)
   if(Math.abs(night-lightingTarget)<.004)night=lightingTarget
-  env.surface(!stop&&!solo&&!scope&&!inside,night)
-  if(wind)tunnel.update(dt,drs)
-  render.render(scene,cam);tick=0
+  env.surface(!stop&&!solo&&!scope&&!inside&&(!wind||layer==='all'),night,wind&&layer==='rear'?night:0,pair)
+  if(wind)ui.air.annotate(cam,!pair&&!move&&!orbit&&!drsTween&&view==='iso'&&Math.abs(magnification-1)<.008)
+  if(pair)renderTwins(dt)
+  else{
+   if(wind)tunnel.update(dt,drs,W,H)
+   render.render(scene,cam)
+  }
+  tick=0
   if(move||levelTween||drsTween||orbit||(wind&&!paused)||night!==lightingTarget)request()
  }
  place();cam.position.set(-4,2.8,6);adjust();sync()
- return {matchPhoto,windMode,windPause,windSpeed,suspend,helmet:on=>{helmet=on;place();env.invalidate();request()},tire:code=>{tint(null);K.setCompound(code);tint(stop?.macro?null:focus);request()},visit,macro,locate,pose,level,clear,showFocus,isolate,group,skin,zoom,driver,adjust,nudge,switchDRS,toggleSpin:()=>setSpin(!orbit),
+ return {matchPhoto,setWing,windMode,windPause,windSpeed,suspend,helmet:on=>{helmet=on;place();env.invalidate();request()},tire:code=>{tint(null);K.setCompound(code);tint(stop?.macro?null:focus);request()},visit,macro,locate,pose,level,clear,showFocus,isolate,group,skin,zoom,driver,adjust,nudge,switchDRS,toggleSpin:()=>setSpin(!orbit),
   reset:()=>{clear(false);flap=drs=0;drsTween=null;levelTween=null;progress=goal=0;place();pose('iso')},
   get size(){return [W,H]},get info(){return render.info.render}}
 }

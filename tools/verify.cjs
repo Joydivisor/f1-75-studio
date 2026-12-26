@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url')
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const root=path.resolve(process.argv.find(s=>s.startsWith('--root='))?.slice(7)||'.')
-const url=pathToFileURL(path.join(root,'index.html')).href
+const url=pathToFileURL(path.join(root,process.argv.includes('--preview')?'work/candidate.html':'index.html')).href
 const {photos}=require('../src/photos.json')
 const detailIds=require('../src/macros.json').map(o=>o.id)
 const fail=/§|第\s*\d+\s*[章条]|条款|免责声明|测量工具|切换赛道|加载失败|undefined|NaN/
@@ -88,7 +88,8 @@ const report=[],issues=[]
    }
    return cards
  },cats)
- assert.equal(new Set(result.map(p=>p.id)).size,129)
+ assert.equal(new Set(result.map(p=>p.id)).size,130)
+ assert.match(result.find(p=>p.id==='driver').info,/防火|安全带|HANS/)
  for(const r of result){
    assert(r.info?.length>=16 && r.story?.length>=16 && r.fact && r.title,r.id)
    assert.doesNotMatch(Object.values(r).join(' '),fail)
@@ -100,6 +101,11 @@ const report=[],issues=[]
  await click('[data-act=locate]');await click('[data-act=assembly]')
  await click('[data-level="0"]');await mode('parts')
  await click('[data-level="100"]');await click('#close');await click('#whole')
+ await click('#catalog');await click('#find');await $('#search').fill('赛车手')
+ await click('[data-part=driver]');await see('[data-act=locate]')
+ assert.match(await $('#panelBody h3').innerText(),/赛车手/)
+ await click('[data-act=locate]');await see('[data-act=solo]')
+ await click('[data-act=solo]');await click('#close');await click('#whole')
  await click('#catalog');await click('[data-tab=stories]')
  assert.equal(await p.locator('[data-step]').count(),6)
  await click('[data-step="0"]')
@@ -120,7 +126,7 @@ const report=[],issues=[]
    await click('#view');await click('[data-pose='+key+']')
    assert.equal(await value('[data-pose='+key+']','aria-pressed'),'true',key)
  }
- report.push('6 stories, 8 close-ups, 8 cameras, controls and search')
+ report.push('6 stories, '+detailIds.length+' close-ups, 8 cameras, controls and search')
  await click('#wind');await mode('wind')
  await see('#speedControl');assert.equal(await value('#play','aria-label'),'播放气流')
  await p.mouse.move(1,1)
@@ -132,15 +138,53 @@ const report=[],issues=[]
  await click('#play')
  await $('#speed').press('Home');assert.equal(await $('#velocity').innerText(),'80')
  await $('#speed').press('End');assert.equal(await $('#velocity').innerText(),'320')
- await click('[data-layer=floor]');const floor=await frame()
- assert(!paused.equals(floor))
- await click('[data-layer=wing]');const wing=await frame()
- assert(!wing.equals(floor))
- await click('#drs');assert.equal(await value('#drs','aria-checked'),'true')
+ const flow=async k=>{
+    const key='#flapModes [data-flow='+k+']'
+    await click(key);await p.mouse.move(1,1);await step()
+    assert.equal(await value(key,'aria-pressed'),'true')
+ }
+ let last=paused
+ for(const [k,copy] of [['front',/前轮/],['side',/散热器/],['floor',/压力/],['rear',/后翼/]]){
+   await click('[data-layer='+k+']');await step()
+   assert.equal(await value('[data-layer='+k+']','aria-pressed'),'true')
+   assert.match(await $('#airText').innerText(),copy)
+   await see('#pointers.visible')
+   assert.equal(await p.locator('.airMark').count(),2)
+   assert.equal(await $('#drs').isVisible(),k==='rear')
+   const now=await frame()
+   assert(!last.equals(now),'No change on selecting '+k)
+   last=now
+ }
+ await flow('closed')
+ const wing=await frame()
+ await flow('open')
  assert.match(await $('#airText').innerText(),/打开/)
  assert(!wing.equals(await frame()),'DRS should change the aperture and streamlines')
- await click('#drs');await click('#whole')
- report.push('wind field, pause/play, speed endpoints, floor, wings, DRS')
+ await flow('pair')
+ await see('#twins')
+ assert.equal(await p.locator('#twins .statePane').count(),2)
+ assert.match(await $('#airText').innerText(),/DRS/)
+ const stopped=await frame()
+ assert((await frame()).equals(stopped),'Paused DRS comparison traces drifted')
+ const panes=async()=>Promise.all([0,730].map(x=>p.screenshot({type:'png',clip:{x:x+125,y:337,width:490,height:315}})))
+ const [a,b0]=await panes()
+ assert(!a.equals(b0),'The DRS viewports show the same image')
+ await p.mouse.move(425,504);await p.mouse.down();await p.mouse.move(537,531,{steps:5});await p.mouse.up()
+ await step()
+ const [c,d]=await panes()
+ assert(!a.equals(c)&&!b0.equals(d),'Both viewports should orbit')
+ await click('#reset');await flow('closed')
+ assert(!await $('#twins').isVisible())
+ await click('[data-layer=all]')
+ await step()
+ await p.mouse.click(730,465);await step()
+ assert.notEqual(await value('body','data-air'),'all','Tap the car to inspect its airflow')
+ await click('[data-layer=all]')
+ await flow('open')
+ assert.equal(await value('body','data-air'),'rear')
+ await flow('closed')
+ await click('#whole')
+ report.push('5 airflow views, anchors, speed endpoints, pause, DRS active flap, synchronized camera')
  await click('#compare')
  const g=p.frameLocator('#galleryFrame')
  const gc=s=>g.locator(s).first().click()
@@ -165,14 +209,16 @@ const report=[],issues=[]
  await click('#reset')
  report.push('12 photo credits, 36 gallery views, matching and photo hold')
  let cases=0
- for(const [width,height] of [[320,568],[390,844],[820,1180],[844,390],[1024,768],[1366,768],[1920,820]]){
+ for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[600,800],[768,1024],[820,1180],[568,320],[667,375],[844,390],[960,540],[1024,768],[1366,768],[1920,820]]){
    await p.setViewportSize({width,height})
    await click('#whole')
-   for(const key of ['whole','explode','wind']){
-     await click('#'+key)
+   for(const key of ['whole','explode','wind','pair','side']){
+     if(key==='pair')await flow('pair')
+     else if(key==='side')await click('[data-layer=side]')
+     else await click('#'+key)
      await step(2)
      const errors=await p.evaluate(()=>{
-       const refs=['#home','#modes','#compare','#full','#dock','#spread','#catalog','#speedControl','#drs','#layers']
+       const refs=['#home','#modes','#compare','#full','#dock','#spread','#catalog','#speedControl','#drs','#layers','#airText','#twins']
        const boxes=refs.map(s=>[s,document.querySelector(s).getBoundingClientRect()]).filter(([,r])=>r.width>0)
        const problems=[]
        for(let i=0;i<boxes.length;i++){
@@ -181,6 +227,13 @@ const report=[],issues=[]
          for(const [t,q] of boxes.slice(i+1)){
            if(Math.min(q.right,r.right)>Math.max(q.x,r.x)+1&&Math.min(q.bottom,r.bottom)>Math.max(q.y,r.y)+1)problems.push('overlap '+s+' '+t)
          }
+       }
+       if(!document.querySelector('#twins').hidden){
+         if((innerWidth/innerHeight<.99)!==document.querySelector('#twins').classList.contains('stacked'))problems.push('unexpected split direction')
+       }
+       for(const e of document.querySelectorAll('.airMark span,#flapModes button,.statePane>div')){
+         const r=e.getBoundingClientRect()
+         if(r.width&&(r.x<-.55||r.right>innerWidth+.55||r.y<0||r.bottom>innerHeight))problems.push('edge '+e.textContent)
        }
        if(document.documentElement.scrollWidth>innerWidth)problems.push('page overflow')
        return problems

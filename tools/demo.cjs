@@ -4,7 +4,7 @@ const path=require('node:path'),fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 const preview=process.argv.includes('--test')
-const width=1440,height=900,fps=30,end=510,dir=path.resolve(preview?'work/reel-check':'work/reel')
+const width=1440,height=900,fps=30,end=840,dir=path.resolve(preview?'work/reel-check':'work/reel')
 const at=n=>path.join(dir,String(n).padStart(4,'0')+'.jpg')
 fs.mkdirSync(dir,{recursive:true})
 ;(async()=>{
@@ -34,16 +34,19 @@ fs.mkdirSync(dir,{recursive:true})
     }
     window.nextSample=i=>{
       t=start+(i+1)*1000/fps
-      if(i===22)click('#wind')
-      if(i>=69&&i<=112)ramp(i-69,43,200,275)
-      if(i===139)click('[data-layer=floor]')
-      if(i>=185&&i<=223)ramp(i-185,38,275,155)
-      if(i===253)click('[data-layer=wing]')
-      if(i===316)click('#drs')
-      if(i>=351&&i<=380)ramp(i-351,29,155,200)
-      if(i===405)click('#drs')
-      if(i===424)click('[data-layer=all]')
-      if(i===461)click('#whole')
+      if(i===24)click('#wind')
+      if(i>=43&&i<=79)ramp(i-43,36,200,235)
+      if(i===84)click('[data-layer=front]')
+      if(i===186)click('[data-layer=side]')
+      if(i>=212&&i<=249)ramp(i-212,37,235,155)
+      if(i===293)click('[data-layer=floor]')
+      if(i>=326&&i<=367)ramp(i-326,41,155,200)
+      if(i===404)click('[data-layer=rear]')
+      if(i===490)click('#flapModes [data-flow=open]')
+      if(i===578)click('#flapModes [data-flow=closed]')
+      if(i===628)click('#flapModes [data-flow=pair]')
+      if(i===752)click('[data-layer=all]')
+      if(i===799)click('#whole')
       for(const [id,f] of [...pending]){
         pending.delete(id);f(t)
       }
@@ -54,7 +57,7 @@ fs.mkdirSync(dir,{recursive:true})
       return document.body.dataset.mode
     }
   },fps)
-  const selected=new Set([0,27,69,120,155,195,244,266,299,340,385,440,469,502])
+  const selected=new Set([0,41,77,131,182,251,279,341,385,462,501,554,601,646,685,767,805,836])
   for(let i=0;i<end;i++){
     const m=await p.evaluate(i=>window.nextSample(i),i)
     if(!preview||selected.has(i))await p.screenshot({type:'jpeg',quality:96,path:at(i),timeout:20000})

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {loadMesh,voxelise,solve,velocities} from './grid.mjs'
 import {pack,seeds,trace} from './paths.mjs'
-import {verify} from './check.mjs'
+import {verify,verifyPorts,checkFlow} from './check.mjs'
 
 const option=(key,rel)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.slice(key.length+3)||
  fileURLToPath(new URL('../../'+rel,import.meta.url))
@@ -44,7 +44,11 @@ for(;;){
 for(const [i,p] of selected.entries()){
   if(p.y!==seeds[i][2]||p.z!==seeds[i][3])console.log('Adjusted seed',p.id,p.y,p.z)
 }
-for(const m of ['whole','below','wing']){
+const ports=verifyPorts(mesh,selected)
+console.log('Validated',ports.feeds,'intake pairs and',ports.jets,'slot pairs.')
+const {shut,open}=checkFlow(selected)
+console.log('Rear tracer rise, x=2.30 to 3.20 m, shut/open:',Math.round(shut*1000),Math.round(open*1000),'mm.')
+for(const m of ['whole','front','side','floor','rear']){
   const count=2*selected.filter(p=>p[m]&&!p.slot).length
   const drs=2*selected.filter(p=>p[m]&&p.slot).length
   console.log(m,count,'traces and',drs,'extra DRS traces')

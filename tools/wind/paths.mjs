@@ -40,57 +40,89 @@ function setup(s){
 }
 const fade=t=>(t=min(1,max(0,t)),t*t*(3-2*t))
 const mix=(a,b,t)=>a+t*(b-a)
-// mm seed, active layer weights (whole / floor / wing), tracing limits (m).
+// id, x (m), height and half-span (mm), overview gain, focus layer, focus
+// gain, highlight, optional start/end x. Both sides use checked mirrors.
+// The highlights are teaching cues, not a pressure or temperature scale.
+const silver=0,cyan=1,venturi=2,jet=3,radiator=4
 export const seeds=[
- ['spine',       0,1234,  54,.79,0,0],
- ['airbox',      0,1082, 157,.74,0,0],
- ['high',        0,1247, 499,.40,0,0],
- ['crest',       0,1065, 672,.36,0,0],
- ['shoulder',    0, 940, 612,.52,0,0],
- ['trough',      0, 632, 478,.93,0,0],
- ['pods',        0, 749, 697,.69,0,0],
- ['lip',         0, 553, 892,.62,0,0],
- ['tyre',        0, 713, 936,.64,0,0],
- ['upper',       0, 531,1090,.68,0,0],
- ['tyre_wake',   0, 282,1150,.46,0,0],
- ['outside',     0, 134,1290,.25,0,0],
- ['fence',       0, 160, 824,.94,.42,0],
- ['edge',        0, 292, 851,.72,.33,0],
- ['undercut',    0, 130, 680,.82,.32,0],
- ['exit',        0, 185, 925,.61,.52,0],
- ['inboard',     0,  22, 229,.57,.89,0],
- ['bib',         0,  37, 288,0,.74,0],
- ['intake',      0,  32, 362,.72,.93,0],
- ['intake2',     0,  22, 414,0,.83,0],
- ['throat',      0,  44, 486,.79,.94,0],
- ['throat2',     0,  29, 551,0,.86,0],
- ['expansion',   0,  41, 620,.73,.91,0],
- ['flick',       0,  28, 674,0,.86,0],
- ['low',         0,  16, 181,0,.53,0],
- ['inner',       0,  21, 743,0,.68,0],
- ['beam',        2, 528, 197,.51,0,.77,.23,4.48],
- ['beam2',       2, 534, 343,0,0,.77,.48,4.48],
- ['suction',     2, 627, 321,.62,0,.83,-4.44,4.48],
- ['suction2',    2, 712, 238,.78,0,1,-4.44,4.48],
- ['suction3',    2, 692, 406,0,0,.86,.27,4.48],
- ['suction4',    2, 745, 308,0,0,.74,.21,4.48],
- ['pressure',    2, 949, 239,.8,0,.97,-4.44,4.48],
- ['pressure2',   2, 932, 381,.53,0,.85,-4.44,4.48],
- ['pressure3',   2, 989, 160,0,0,.74,.12,4.48],
- ['tip',         0, 883, 829,.51,0,.67,.19,4.48],
- ['frontA',   -2.7, 328, 321,.40,0,.97,-4.44,-.55],
- ['frontB',   -2.7, 275, 508,.36,0,.94,-4.44,-.39],
- ['frontC',   -2.7, 323, 675,0,0,.83,-4.44,-.41],
- ['frontD',   -2.7, 315, 845,.39,0,.82,-4.44,-.52],
- ['frontE',   -2.7, 395, 463,0,0,.76,-4.44,-.67],
- ['lowerA',   -2.7,  98, 256,0,0,.87,-4.44,-.79],
- ['lowerB',   -2.7,  83, 433,0,0,.83,-4.44,-.74],
- ['lowerC',   -2.7,  76, 575,0,0,.79,-4.44,-.72],
- ['lowerD',   -2.7,  85, 755,0,0,.77,-4.44,-.83],
- ['lowerE',   -2.7,  49, 896,0,0,.70,-4.44,-1.41],
- ['slotA',    2.24, 888, 152,.73,0,.96,1.21,4.35,true],
- ['slotB',    2.24, 891, 278,.8,0,1,1.19,4.35,true],
- ['slotC',    2.24, 887, 361,.53,0,.87,1.19,4.35,true],
+ ['spine',       0,1234,  54,.79],
+ ['airbox',      0,1082, 157,.74],
+ ['high',        0,1247, 499,.40],
+ ['crest',       0,1065, 672,.36],
+ ['shoulder',    0, 940, 612,.52],
+ ['trough',      0, 632, 478,.93],
+ ['pods',        0, 749, 697,.69],
+ ['lip',         0, 553, 892,.62],
+ ['tyre',        0, 713, 936,.64],
+ ['upper',       0, 531,1090,.68],
+ ['tyre_wake',   0, 282,1150,.46],
+ ['outside',     0, 134,1290,.25],
+ ['fence',       0, 160, 824,.94],
+ ['edge',        0, 292, 851,.72],
+ ['undercut',    0, 130, 680,.82],
+ ['exit',        0, 185, 925,.61],
+
+ // Front. Follow the two sides of the foil, then put three neighbouring
+ // filaments just ahead of the inboard edge, crown and outside shoulder.
+ ['frontA',  -2.7, 328, 321,.40,'front',.67,cyan, -4.44,-.99],
+ ['frontB',  -2.7, 275, 508,.36,'front',.95,cyan, -4.44,-.94],
+ ['frontC',  -2.61,257, 679,  0,'front',.82,cyan,-3.96,-.98],
+ ['frontD',  -2.61,337, 828,.39,'front',.88,silver,-4.44,-.98],
+ ['frontE',  -2.7, 395, 463,  0,'front',.42,silver,-3.94,-1.12],
+ ['frontF',  -2.61,337, 635,  0,'front',.91,cyan, -3.94,-1.06],
+ ['lowerA',  -2.7,  98, 256,  0,'front',.57,cyan, -3.94,-1.09],
+ ['lowerB',  -2.7,  83, 433,  0,'front',.92,cyan, -3.94,-1.06],
+ ['lowerC',  -2.7,  76, 575,  0,'front',.83,cyan, -3.94,-1.06],
+ ['lowerD',  -2.61, 99, 635,  0,'front',.65,silver,-3.94,-1.06],
+ ['tyreTop', -2.61,337, 761,  0,'front',.91,silver,-3.94,-1.06],
+ ['tyreOut', -2.61,257, 895,  0,'front',.72,silver,-3.94,-1.06],
+ ['tyreLip', -2.61,433, 895,  0,'front',.51,silver,-3.94,-1.06],
+
+ // F1-75 scalloped shoulders. The short intake tracers terminate in the
+ // recessed duct, in front of the radiator, not behind the car.
+ ['channel',      0,578,437,0,'side',.88,silver,-1.46,1.66],
+ ['shoulderIn',   0,603,380,0,'side',.54,silver,-1.46,1.66],
+ ['shoulderMid',  0,603,521,0,'side',.94,silver,-1.46,1.66],
+ ['shoulderOut',  0,654,584,0,'side',.79,silver,-1.46,1.66],
+ ['ridge',        0,654,674,0,'side',.65,silver,-1.46,1.66],
+ ['sill',      -.64,254,487,0,'side',.63,cyan,  -1.42,1.58],
+ ['sill2',     -.64,254,583,0,'side',.91,cyan,  -1.42,1.58],
+ ['sill3',     -.64,303,543,0,'side',.95,cyan,  -1.42,1.58],
+ ['sill4',     -.64,303,658,0,'side',.84,cyan,  -1.42,1.58],
+ ['sill5',     -.64,346,618,0,'side',.61,cyan,  -1.42,1.58],
+ ['coolA',     -.63,540,361,0,'side',.53,radiator,-1.48,-.60],
+ ['coolB',     -.63,515,447,0,'side',.77,radiator,-1.48,-.60],
+ ['coolC',     -.63,540,528,0,'side',.80,radiator,-1.48,-.60],
+
+ // Underbody. The floor camera colours the fast core continuously from
+ // velocity (including the cross-stream component), not from x alone.
+ ['low',         0,16,181,  0,'floor',.39,venturi],
+ ['inboard',     0,22,229,.57,'floor',.65,venturi],
+ ['bib',         0,37,288,  0,'floor',.83,venturi],
+ ['intake',      0,32,362,.72,'floor',.97,venturi],
+ ['intake2',     0,22,414,  0,'floor',.87,venturi],
+ ['throat',      0,44,486,.79,'floor',.99,venturi],
+ ['throat2',     0,29,551,  0,'floor',.82,venturi],
+ ['expansion',   0,41,620,.73,'floor',.93,venturi],
+ ['flick',       0,28,674,  0,'floor',.77,venturi],
+ ['inner',       0,21,743,  0,'floor',.55,venturi],
+
+ // Rear. The white tubes move with the field; the four new cyan ones are
+ // only visible when the moving flap has really cleared the entire route.
+ ['beam',        2,528,197,.51,'rear',.44,silver,.23,4.48],
+ ['beam2',       2,534,343,  0,'rear',.32,silver,.48,4.48],
+ ['suction',     2,627,321,.62,'rear',.67],
+ ['suction2',    2,712,238,.78,'rear',1],
+ ['suction3',    2,692,406,  0,'rear',.63,silver,.27,4.48],
+ ['suction4',    2,745,308,  0,'rear',.91,silver,.21,4.48],
+ ['pressure',    2,949,239,.80,'rear',.88],
+ ['pressure2',   2,922,318,.53,'rear',.65],
+ ['pressure3',   2,989,160,  0,'rear',.64,silver,.12,4.48],
+ ['tip',         0,883,829,.51,null,0,silver,.19,4.48],
+ ['slotA',    2.24,896,104,.62,'rear',.75,jet,1.20,4.22],
+ ['slotB',    2.24,892,190,.79,'rear',1,  jet,1.20,4.22],
+ ['slotC',    2.24,888,262,.61,'rear',.95,jet,1.20,4.22],
+ ['slotD',    2.24,884,343,  0,'rear',.77,jet,1.20,4.22],
 ]
 function smooth(path,x,r){
   const i=round((x-path[0][0])*100)
@@ -111,9 +143,10 @@ const offsets=[[0,0]]
 for(const n of [1,2,3,4])for(const [u,v] of [[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1]])offsets.push([n*u,n*v])
 export function trace(shut,open){
   const first=setup(shut),next=setup(open)
-  return function *candidates([id,x,sy,sz,whole,below,wing,start=-4.44,end=4.48,slot=false]){
+  return function *candidates([id,x,sy,sz,whole,layer,gain=0,mark=silver,start=-4.44,end=4.48]){
+   const slot=mark===jet,duct=mark===radiator
    for(const [dy,dz] of offsets){
-    const y=sy+dy*(slot?1:sy<60?2:6),z=sz+dz*(slot?4:8)
+    const y=sy+dy*(slot?1:duct||sy<60?2:6),z=sz+dz*(slot||duct?4:8)
     const off=(slot?next:first)(x,.001*y,.001*z)
     const on=end>.5?next(x,.001*y,.001*z):off
     if(!off.length||!on.length||off[0][0]>start||off.at(-1)[0]<end||on.at(-1)[0]<end||on[0][0]>max(start,.71))continue
@@ -121,7 +154,7 @@ export function trace(shut,open){
     let t0=0,t1=0,prevU=1,prevV=1,maxSlope=0
     const begin=round(start*100),finish=round(end*100)
     for(let i=begin;i<=finish;i+=2){
-      const x=.01*i,r=slot?5:abs(x-2.16)<.54?7:11
+      const x=.01*i,r=duct?3:slot?5:abs(x-2.16)<.54?7:11
       const a=smooth(off,x,r)
       const k=slot?1:fade((x-.75)/1.05)
       const b=k?smooth(on,x,r):a
@@ -138,24 +171,25 @@ export function trace(shut,open){
       path.push([i*.01,round(y0*10000)*.0001,round(z0*10000)*.0001,round(y1*10000)*.0001,round(z1*10000)*.0001,round(t0*4096)/4096,round(t1*4096)/4096])
     }
     if(maxSlope>1.85)continue
-    yield {id,whole,below,wing,slot,path,y,z}
+    yield {id,whole,[layer||'none']:gain,mark,slot,duct,path,y,z}
    }
   }
 }
 // Signed origin stored as cm + 500, stations every 20 mm.
 // y and z in 0.1 mm, elapsed time in 1/4096 freestream transit units.
 export function pack(paths){
-  const bytes=new Uint16Array(2+paths.reduce((s,p)=>s+6+p.path.length*6,0))
+  const bytes=new Uint16Array(2+paths.reduce((s,p)=>s+8+p.path.length*6,0))
   let i=0
   function write(q){
     const n=Math.round(q)
     if(!Number.isFinite(n)||n<0||n>65535)throw Error('Invalid path sample '+q)
     bytes[i++]=n
   }
-  write(0xf175);write(paths.length)
-  for(const {whole,below,wing,slot,path} of paths){
+  write(0xf176);write(paths.length)
+  for(const {whole,front=0,side=0,floor=0,rear=0,mark,path} of paths){
     write(path.length);write(500+100*path[0][0])
-    write(whole*1000);write(below*1000);write(wing*1000);write(slot?1:0)
+    for(const gain of [whole,front,side,floor,rear])write(gain*1000)
+    write(mark)
     for(let j=0;j<path.length;j++){
       const [x,y,z,Y,Z,t,T]=path[j]
       if(Math.abs(x-path[0][0]-.02*j)>.000001)throw Error('Irregular stations')

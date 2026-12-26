@@ -1,5 +1,6 @@
 import { ink } from './ink.js'
 import { buildSteering } from './steering.js'
+import { harnessBelts } from './driver-restraint.js'
 
 // Modalities visible from outside use the same longitudinal datum as body.js.
 // Controls, seat mould and attachment details are reconstructed teaching geometry.
@@ -140,16 +141,28 @@ export function buildCockpit(K){
       fix(padding,x,y+.001,z)
     }
     // Lower lining sits well below the upper carbon lip that belongs to body.js.
-    surf(seat,recess,54,7,(u,v)=>{
+    surf(seat,recess,69,14,(u,v)=>{
       const [x,y,z]=edge(mix(-.926,.065,u),s)
-      return [x,mix(y-.11,.129,v),z*(.93-.19*v)]
+      const [room]=row([[-.926,.178],[-.82,.188],[-.65,.202],[-.49,.232],
+        [-.374,.253],[-.205,.257],[-.106,.238],[-.062,.205],[.065,.134]],x)
+      const width=mix(.937*Math.abs(z),room,T.MathUtils.smoothstep(v,0,.186))
+      return [x,mix(y-.11,.129,v),s*(width-.036*T.MathUtils.smoothstep(v,.72,1))]
     })
   }
   box(padding,suede,[-.024,.653,0],[.086,.199,.341],.033)
   box(padding,M.leather,[-.061,.653,0],[.036,.188,.274],.017)
   box(seat,recess,[-.02,.394,0],[.073,.434,.374],.03)
   box(seat,recess,[-.379,.127,0],[.79,.036,.36],.014)
-  box(seat,M.carbon,[-.786,.359,0],[.015,.492,.358],.006)
+  // The rolled front edge supports both thighs. The legs continue forward
+  // through the open footwell on either side of the steering column.
+  box(seat,M.carbon,[-.769,.306,0],[.021,.032,.307],.009)
+  // Only the upper crown is closed. Both knees pass below its radius.
+  const crown=(u,v)=>{
+    const t=2*v-1,y=.469+.043*Math.pow(1-t*t,.66)
+    return [mix(-.878,-.928,u)-.014*Math.sin(Math.PI*u),mix(y,.676-.063*t*t,u),.184*t]
+  }
+  surf(seat,recess,19,38,crown)
+  trace(seat,skin,v=>crown(0,v),.0052,38)
   const mould=[[-.774,.325,.152,.05],[-.688,.299,.161,.071],[-.563,.238,.169,.081],
     [-.443,.186,.177,.093],[-.337,.164,.187,.113],[-.24,.196,.194,.104],
     [-.178,.281,.191,.092],[-.112,.41,.182,.071],[-.071,.533,.178,.035]]
@@ -165,28 +178,7 @@ export function buildCockpit(K){
     surf(seat,suede,19,22,(u,v)=>mouldPt(mix(a,b,u),.095+.81*v,.002+.009*Math.pow(Math.sin(pi*u)*Math.sin(pi*v),.58)))
   }
   const harness=make('harness','安全带与中央锁扣','Safety harness',[.17,.29,-.11])
-  const ribbon=(pts,width)=>{
-    const line=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)))
-    const point=(u,v)=>{
-      const p=line.getPointAt(u),d=line.getTangentAt(u)
-      const cross=new T.Vector3(0,1,0).cross(d).normalize()
-      return p.addScaledVector(cross,(v-.5)*width).toArray()
-    }
-    surf(harness,belt,23,2,point)
-    for(const v of [.06,.94])trace(harness,M.deep,u=>point(u,v),.0015,18,5)
-  }
-  for(const s of [-1,1]){
-    ribbon([[-.05,.529,s*.069],[-.098,.488,s*.084],[-.148,.393,s*.091],[-.191,.304,s*.089],[-.244,.241,s*.053],[-.319,.222,s*.012]],.044)
-    ribbon([[-.304,.211,s*.183],[-.32,.242,s*.13],[-.326,.226,s*.03]],.04)
-    ribbon([[-.455,.204,s*.064],[-.398,.207,s*.05],[-.339,.224,s*.011]],.035)
-    const clamp=box(harness,titanium,[-.163,.358,s*.09],[.014,.043,.054],.004)
-    clamp.rotation.z=-.49
-    box(harness,recess,[-.171,.362,s*.09],[.005,.026,.042]).rotation.z=-.49
-    cyl(harness,M.dark,[-.307,.22,s*.176],.011,.014,'y',10)
-  }
-  cyl(harness,titanium,[-.324,.229,0],.032,.018,'y',24)
-  cyl(harness,skin,[-.324,.239,0],.026,.006,'y',24)
-  box(harness,M.red,[-.324,.247,0],[.045,.013,.014],.004).rotation.y=.36
+  harnessBelts(K,harness,belt,skin,titanium)
   for(const s of [-1,1]){
     const mirror=make('mirror'+(s>0?'R':'L'),(s>0?'右':'左')+'后视镜','Rear-view mirror',[-.123,.22,s*.23])
     const carrier=new T.Group()

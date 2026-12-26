@@ -3,6 +3,7 @@ const path=require('node:path'),fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 const final=process.argv.includes('--final'),url=pathToFileURL(path.resolve(final?'index.html':'work/candidate.html')).href
+const mark=process.argv.find(s=>s.startsWith('--prefix='))?.slice(9)||''
 const dir=final?'preview/studio/':'work/ui/'
 fs.mkdirSync(dir,{recursive:true})
 const tests=process.argv.slice(2).filter(s=>!s.startsWith('--'))
@@ -25,13 +26,13 @@ const runMotion=process.argv.includes('--motion')
   await p.waitForSelector('body[data-ready=yes],#loader.failed',{state:'attached',timeout:45000})
   if(errors.length)throw Error(errors[0])
   const click=s=>p.locator(s).first().click(),delay=n=>p.waitForTimeout(n)
-  const clickOn=(kind,k)=>click('['+kind+'="'+k+'"]')
+  const clickOn=(kind,k)=>click('button['+kind+'="'+k+'"]')
   const resized=(w,h)=>p.setViewportSize({width:w,height:h})
   let size=''
   const shot=async (label,d=180)=>{
    await p.mouse.move(1,1)
    await delay(runMotion?Math.max(1230,d):d)
-   const filename=dir+(size&&size!==label?size+'-':'')+label.replace(/[^-a-zA-Z0-9_]/g,'_')+(save?'.png':'.jpg')
+   const filename=dir+mark+(size&&size!==label?size+'-':'')+label.replace(/[^-a-zA-Z0-9_]/g,'_')+(save?'.png':'.jpg')
    await p.screenshot({path:filename,...(save?{}:{quality:94})})
    console.log(label,await p.evaluate(()=>[document.body.dataset.mode, ...Array.from(document.querySelectorAll('body,button:not([hidden]):not(.apex):not(.change):not([data-tip]),.pop:not([hidden])')).filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+2).map(n=>n.id||n.getAttribute('aria-label')||n.textContent.slice(0,10))]))
   }
@@ -44,9 +45,14 @@ const runMotion=process.argv.includes('--motion')
     case 'parts':await click('#explode');break
     case 'expanded':await clickOn('data-level',100);break
     case 'wind':await click('#wind');break
+    case 'frontflow':await clickOn('data-layer','front');break
+    case 'sideflow':await clickOn('data-layer','side');break
     case 'floorflow':await clickOn('data-layer','floor');break
-    case 'wingflow':await clickOn('data-layer','wing');break
-    case 'drs':case 'drs-closed':await click('#drs');break
+    case 'wingflow':await clickOn('data-layer','rear');break
+    case 'drs':await clickOn('data-flow','open');break
+    case 'drs-closed':await clickOn('data-flow','closed');break
+    case 'ab':await clickOn('data-flow','pair');break
+    case 'driver':await click('#find');await p.locator('#search').fill('赛车手');await clickOn('data-part','driver');break
     case 'close':await click('#close');break
     case 'look':await click('#look');break
     case 'views':await click('#view');break

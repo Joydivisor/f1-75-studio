@@ -15,7 +15,7 @@
     "outlines": "node tools/contours.mjs",
     "registration": "node tools/registration.mjs",
     "test": "node tools/verify.cjs",
-    "proof": "node tools/proof.cjs --final --motion home parts expanded wind floorflow wingflow drs home macro-crest macro-wheel angle-driver home catalog story story1 close home swipe duo follow",
+    "proof": "node tools/proof.cjs --final --motion home parts expanded wind frontflow sideflow floorflow wingflow drs ab drs-closed home views menu macro-crest macro-shield macro-sponsor macro-paint macro-inlet macro-gills macro-rubber macro-wing macro-drs macro-wheel macro-hands macro-suit angle-driver home angle-front angle-side angle-rear angle-cut home catalog driver locate close home catalog wheel locate assembly close home catalog story story1 close home swipe duo follow mobile wind frontflow sideflow floorflow wingflow drs ab drs-closed home catalog wheel locate close home catalog driver close home swipe",
     "rebuild": "npm run bake && npm run dimensions && npm run export && npm run wind && npm run contact && npm run views && npm run build && npm run webshots && npm run outlines && npm run registration && npm test"
   },
   "keywords": [],

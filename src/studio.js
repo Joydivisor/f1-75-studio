@@ -67,6 +67,18 @@ export function studio(canvas){
  sun.shadow.intensity=.84
  rim.intensity=.89;strip.intensity=.55;under.intensity=.31;helper.intensity=.15
 
+ // Keep one shadow per flap position for synchronized DRS comparisons.
+ // The second target only lives while the split view is open.
+ const normalShadow=sun.shadow
+ let splitShadow=null,lighting=-1
+ function flapShadow(open,refresh=false){
+   if(open&&!splitShadow){
+     splitShadow=normalShadow.clone()
+     refresh=true
+   }
+   sun.shadow=open?splitShadow:normalShadow
+   if(refresh)invalidate()
+ }
  let stand,opacity=1,previous=-1,dark=0
  function present(car){
    stand=turntable(scene,car);return stand
@@ -79,20 +91,29 @@ export function studio(canvas){
  }
  // The floor falls away near the horizon, preserving free access to the
  // underside. The car itself always uses the same world coordinates.
- function surface(show=true,night=0){
+ function surface(show=true,night=0,wing=0,split=false){
+   if(!split&&splitShadow){
+     sun.shadow=normalShadow;splitShadow.dispose();splitShadow=null
+     invalidate()
+   }
    const v=T.MathUtils.smoothstep(cam.position.y,.042,.54)
    const k=shadow.visible?v*opacity:0
    const stage=show?k*(1-.83*night):0
    stand?.show(stage,night)
    contact.pose(k*(1-.16*night),stage)
-   if(dark!==night){
-     dark=night
-     scene.environmentIntensity=1.11-.24*dark
-     rim.intensity=.89+.29*dark
+   if(dark!==night||lighting!==wing){
+     dark=night;lighting=wing
+     // A narrow reflection defines the rotating flap against black carbon.
+     scene.environmentIntensity=1.11-.24*dark+.30*wing
+     scene.environmentRotation.y=1.97+.36*wing
+     render.toneMappingExposure=1.088+.052*wing
+     strip.position.set(-3.7+2.75*wing,4.6-6.2*wing,2.81-5.81*wing)
+     strip.intensity=.55-.525*wing
+     rim.intensity=.89+.29*dark+.29*wing
      rim.color.set(0xe6f1ff).lerp(new T.Color(0x98ccff),dark)
-     under.intensity=.31+.15*dark
+     under.intensity=.31+.15*dark+.18*wing
    }
  }
  invalidate()
- return {scene,cam,render,shadow,pose,present,invalidate,surface}
+ return {scene,cam,render,shadow,pose,present,invalidate,surface,flapShadow}
 }

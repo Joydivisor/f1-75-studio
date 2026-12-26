@@ -86,7 +86,7 @@ export function createKit(){
      part.traverse(o=>{
       if(!o.isMesh||Array.isArray(o.material)||o.isInstancedMesh||o.parent.userData.movingStrut)return
       const g=o.geometry
-      const k=o.material.uuid+'-'+!!g.index+'-'+Object.keys(g.attributes).sort().join(',')
+      const k=(o.userData.underHelmet?'hood-':'')+o.material.uuid+'-'+!!g.index+'-'+Object.keys(g.attributes).sort().join(',')
       if(!batches.has(k))batches.set(k,[])
       batches.get(k).push(o)
      })
@@ -94,7 +94,7 @@ export function createKit(){
        if(os.length<2)continue
        const geos=os.map(o=>o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)))
        let g=mergeGeometries(geos)
-       if(g){let merged=mesh(part,g,os[0].material);merged.name=part.name+' '+(merged.material.name||'detail');os.forEach(o=>o.removeFromParent())}
+       if(g){let merged=mesh(part,g,os[0].material);if(os[0].userData.underHelmet)merged.userData.underHelmet=true;merged.name=part.name+' '+(merged.material.name||'detail');os.forEach(o=>o.removeFromParent())}
        geos.forEach(g=>g.dispose())
      }
      part.updateMatrixWorld(true)

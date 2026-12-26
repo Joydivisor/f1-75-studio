@@ -8,7 +8,7 @@
 <meta name="description" content="旋转、拆解法拉利 F1-75，在风洞中观察 2022 年的气动设计。">
 <title>Ferrari F1-75 · APEX 弯道档案</title>
 <meta property="og:title" content="Ferrari F1-75 · APEX 弯道档案">
-<meta property="og:description" content="2022 法国大奖赛 · 旋转赛车，拆开 129 个部件，跟随气流穿过前翼、底板和后翼。">
+<meta property="og:description" content="2022 法国大奖赛 · 旋转赛车，拆开 130 个部件，跟随气流看懂前翼、侧箱、底板与后翼，同步对比 DRS 开闭。">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:url" content="https://joydivisor.github.io/f1-75-studio/">
@@ -17,6 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath fill='%23ed261d' d='M0 29 21 3h11L13 29ZM19 29 32 11l6 18Z'/%3E%3C/svg%3E">
 <style>/*APPSTYLE*/</style>
+<style>/*AIRSTYLE*/</style>
 </head>
 <body data-mode="car">
 <div id="paper" aria-hidden="true"></div>
@@ -62,13 +63,20 @@
    </svg>
   </h1>
  </section>
- <section id="air" class="face" aria-label="观察区域" hidden>
-  <nav id="layers">
+ <section id="air" class="face" aria-label="风洞观察区" hidden>
+  <nav id="layers" aria-label="观察气流经过的部位">
    <button data-layer="all" aria-pressed="true">全车</button>
+   <button data-layer="front" aria-pressed="false">前翼</button>
+   <button data-layer="side" aria-pressed="false">侧箱</button>
    <button data-layer="floor" aria-pressed="false">底板</button>
-   <button data-layer="wing" aria-pressed="false">前后翼</button>
+   <button data-layer="rear" aria-pressed="false">后翼<span>DRS</span></button>
   </nav>
-  <p id="airText"></p>
+  <p id="airText" aria-live="polite"></p>
+ </section>
+ <div id="pointers" aria-hidden="true"></div>
+ <section id="twins" aria-label="DRS 同机位对比" hidden>
+  <div class="statePane"><div><strong>关闭</strong><span>下压力大，过弯更稳</span></div></div>
+  <div class="statePane"><div><strong>开启</strong><span>阻力小，直道更快</span></div></div>
  </section>
  <button id="realHold" hidden aria-pressed="false"></button>
  <div id="footer">
@@ -105,7 +113,7 @@
      <button data-tire="C3" aria-pressed="false"><i></i>中性胎</button>
      <button data-tire="C4" aria-pressed="true"><i></i>软胎</button>
     </div>
-    <button class="change" id="helmet" role="switch" aria-checked="true">车手头盔<i></i></button>
+    <button class="change" id="helmet" role="switch" aria-checked="true">车手<i></i></button>
     <button class="change" id="rearFlap" data-drs role="switch" aria-checked="false">DRS 后翼<i></i></button>
    </section>
   </div>
@@ -120,7 +128,14 @@
   </div>
   <div class="aux">
    <button id="catalog" data-icon="catalog" aria-label="部件目录" aria-expanded="false" aria-controls="panel"><span>部件目录</span></button>
-   <button id="drs" class="change" data-drs role="switch" aria-checked="false" hidden>DRS<i></i></button>
+   <div id="drs" hidden role="group" aria-label="DRS 后翼减阻系统">
+    <b>DRS</b><div class="segments" id="flapModes">
+      <span class="selection"></span>
+      <button data-flow="closed" aria-pressed="true">关闭</button>
+      <button data-flow="open" aria-pressed="false">开启</button>
+      <button data-flow="pair" aria-pressed="false">对比</button>
+    </div>
+   </div>
   </div>
  </div>
 </main>

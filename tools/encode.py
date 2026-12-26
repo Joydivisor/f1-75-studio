@@ -3,7 +3,7 @@ from pathlib import Path
 import bpy
 
 root = Path(__file__).resolve().parent.parent
-frames = [root / 'work' / 'reel' / f'{i:04d}.jpg' for i in range(510)]
+frames = [root / 'work' / 'reel' / f'{i:04d}.jpg' for i in range(840)]
 assert all(frame.is_file() and frame.stat().st_size > 10000 for frame in frames)
 scene = bpy.context.scene
 scene.frame_start, scene.frame_end = 1, len(frames)

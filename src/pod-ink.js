@@ -1,4 +1,4 @@
-import {prancingHorse} from './anniversary.js'
+export {scudetto} from './livery-marks.js'
 // Sidepod prints as independent filled outlines. The long tailed script
 // is laid out in a flat plane before the double curvature is applied.
 export function freight(c,w,h){
@@ -20,36 +20,6 @@ export function eyewear(c,w,h){
  // Sunglasses-script B, including its two counters.
  path('M844 247Q856 219 872 138C884 75 948 87 941 128Q939 145 900 174Q883 187 901 192Q928 202 922 215Q915 225 889 246Q866 264 853 282Q836 272 853 256Q899 214 899 210Q899 203 877 193Q867 227 860 241Z M881 175Q887 158 891 130C898 96 931 102 918 132Q913 143 881 175Z')
  path('M979 189Q981 194 979 203Q986 200 994 184L1006 181L1004 195Q1034 153 1036 179C1036 194 1040 198 1055 196Q1050 215 1030 212Q1021 210 1022 195Q1008 211 994 220L982 226L984 212Q970 225 964 218Q960 216 959 213Q935 236 923 235Q909 235 931 213Q955 191 979 189Z M964 202Q956 202 939 219Q945 221 964 202Z')
-}
-
-export function scudetto(c,w,h,plate=false){
- c.scale(w/256,h/320)
- c.lineJoin='round'
- const black='#11121a'
- const shape=plate?'M9 10H247V310H9Z':'M8 26Q69 10 128 7Q195 12 248 26Q267 233 128 312Q-11 233 8 26Z'
- c.lineWidth=7.1
- c.fillStyle='#ffcd02'
- c.strokeStyle=black
- c.fill(new Path2D(shape));c.stroke(new Path2D(shape))
- c.save()
- c.clip(new Path2D(shape))
- c.lineWidth=8.4
- const edge=new Path2D(plate?'M10 15H246':'M6 29Q71 13 128 10Q195 15 250 29')
- for(const color of ['#008e57','#fff','#d11123',black]){
-   c.strokeStyle=color;c.stroke(edge);c.translate(0,7.1)
- }
- c.restore()
- c.fillStyle=black;c.save()
- c.translate(54,plate?50:45);c.scale(.95,plate?.97:1.045)
- prancingHorse(c);c.restore()
- if(plate){
-   c.font='bold 46px Georgia';c.textAlign='center'
-   c.fillText('Ferrari',128,291,213)
-   c.fillRect(53,258,156,3)
- }else{
-   c.font='italic bold 41px Georgia'
-   c.fillText('S',89,269);c.fillText('F',143,269)
- }
 }
 
 export function jet(c,w,h){

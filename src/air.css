@@ -1,0 +1,127 @@
+/* The five airflow views use the same full-bleed WebGL surface. */
+#air{top:calc(var(--up) + var(--head) + clamp(22px,4.1vh,68px) + env(safe-area-inset-top));z-index:2}
+#layers{gap:clamp(19px,2vw,38px)}
+#layers button{font-size:clamp(14px,1.04vw,18px);height:38px;gap:6px}
+#layers button span{display:inline-flex;font-size:.77em;letter-spacing:.04em;font-weight:680}
+#airText{font-size:clamp(14px,1vw,17px);max-width:min(43em,75vw);line-height:1.6;letter-spacing:0;color:#d1d6de;margin:13px 0 0;text-wrap:balance}
+#airText em{font-style:normal;color:#86ecf9}
+#drs{display:flex;align-items:center;gap:15px}
+#drs>b{font-size:14px;letter-spacing:.045em;font-weight:660}
+#flapModes{--head:44px;width:198px;--inset:4px}
+#flapModes button{position:relative;border-radius:100px;font-size:14px;color:#d5d9de;font-weight:480}
+#flapModes button[aria-pressed=true]{font-weight:620;color:#fff}
+#flapModes:has([data-flow=open][aria-pressed=true]) .selection{background:#258675d6}
+#flapModes .selection{transition:transform .32s var(--ease),background .28s}
+#pointers,#twins{pointer-events:none;position:absolute;z-index:1}
+#pointers{inset:0;transition:opacity .19s ease;opacity:0}
+#pointers.visible{opacity:1;transition:opacity .37s .06s ease}
+.airMark{position:absolute;inset:0 auto auto 0;width:0;height:0;color:#f9fafc;--line:#f4f9ffee}
+.airMark.accent{--line:#7aebfb;color:#a8f4ff}
+.airMark svg{position:absolute;inset:0 auto auto 0;width:1px;height:1px;overflow:visible;filter:drop-shadow(0 1px 2px #090d12b8)}
+.airMark path{stroke:var(--line);stroke-width:1;stroke-opacity:.69;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.airMark circle{fill:var(--line)}
+.airMark span{position:absolute;white-space:nowrap;line-height:1.2;letter-spacing:.015em;font-weight:550;font-size:clamp(13px,1.015vw,17px);text-shadow:0 1px 3px #0a1018,0 0 13px #0a1018}
+#twins{left:0;right:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#twins::after{content:"";position:absolute;inset:-2% auto -1% 50%;width:1px;background:linear-gradient(transparent,#f2f7ff40 22%,#f2f7ff40 80%,transparent)}
+.statePane{display:flex;justify-content:center;align-items:flex-start;margin:0}
+.statePane>div{display:flex;gap:15px;align-items:center;white-space:nowrap;line-height:1.3;text-shadow:0 1px 8px #06080ea6}
+.statePane strong{display:flex;align-items:center;gap:8px;font-size:clamp(15px,1.2vw,21px);font-weight:610}
+.statePane strong::before{content:"";width:7px;height:7px;border-radius:20px;background:#d9e2eb}
+.statePane:last-child strong::before{background:#74ecff;box-shadow:0 0 12px #62e0ff78}
+.statePane span{font-weight:430;color:#ccd2db;font-size:clamp(13px,.96vw,17px);border-left:1px solid #ffffff42;padding-left:15px}
+#twins.stacked{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+#twins.stacked::after{inset:50% 5% auto;width:auto;height:1px;background:linear-gradient(90deg,transparent,#f2f7ff35 22%,#f2f7ff35 80%,transparent)}
+#twins.stacked .statePane{padding-top:10px}
+body[data-flow=pair] #model{cursor:grab}
+body[data-mode=wind].zoom #airText{opacity:0}
+body[data-mode=wind].zoom #layers{filter:drop-shadow(0 1px 6px #030609)}
+body[data-mode=wind]:not([data-air=all]) #screen{mask-image:linear-gradient(180deg,transparent 0px,#0005 var(--fadeTop,12%),#000 var(--imageTop,25%),#000 var(--imageBottom,83%),#0005 100%)}
+body[data-mode=wind][data-flow=pair] #screen{mask-image:linear-gradient(180deg,transparent var(--fadeTop),black var(--imageTop),black var(--imageBottom),transparent var(--fadeBottom))}
+@media(max-width:1110px){
+ #flapModes{width:168px;--head:41px}
+ #drs{gap:9px}
+ #drs>b{font-size:13px}
+ #flapModes button{font-size:13px}
+}
+@media(max-width:900px){
+ #flapModes{width:159px;--inset:3px}
+ #drs{gap:8px}
+ .statePane>div{gap:10px}
+ .statePane strong{font-size:14px;gap:6px}
+ .statePane span{font-size:12px;padding-left:10px}
+}
+@media(max-width:680px) and (orientation:portrait),(max-width:540px),(max-width:850px) and (min-height:860px) and (orientation:portrait){
+ #air{top:calc(var(--up) + 2 * var(--head) + 33px + env(safe-area-inset-top));max-width:100%;width:100%;left:0}
+ #layers{width:min(100% - 2 * var(--pad),382px);justify-content:space-between;gap:0}
+ #layers button{height:36px;font-size:14px}
+ #airText{font-size:13px;min-height:2.95em;line-height:1.55;margin:10px auto 0;max-width:min(90%,420px);padding-inline:3px}
+ #airText br{display:inline}
+ #flapModes{--head:45px;width:clamp(151px,42vw,192px)}
+ #drs{gap:9px}
+ #drs>b{font-size:12px}
+ body[data-mode=wind] #dock #view i{display:none}
+ body[data-mode=wind]:is([data-air=front],[data-air=side],[data-air=floor]) #tools{grid-column:1/-1;justify-self:center}
+ body[data-mode=wind] #dock #spin{display:inline-flex}
+ body[data-mode=wind] #dock #view span{display:inline-flex}
+ .airMark span{font-size:12px;text-shadow:0 1px 2px #000,0 0 8px #111b}
+}
+@media(max-width:458px) and (orientation:portrait){
+ body[data-mode=wind] #dock{padding:0 5px}
+ body[data-mode=wind] #dock #view span{display:none}
+ body[data-mode=wind] #dock #view{padding-inline:6px;min-width:36px}
+ body[data-mode=wind] #dock b{margin-inline:2px}
+ #layers button span{font-size:10px}
+ #layers button{gap:4px}
+}
+@media(max-width:378px) and (orientation:portrait){
+ body[data-mode=wind] #dock #spin{display:none}
+ #airText{font-size:12px}
+ #flapModes{--head:40px;width:146px}
+ #layers button{font-size:13px}
+}
+@media(max-width:335px) and (orientation:portrait){
+ #drs>b{display:none}
+}
+@media(orientation:portrait) and (max-height:715px){
+ #air{top:108px}
+ #airText{display:block;margin-top:6px;font-size:12px}
+ #layers button{height:29px}
+}
+@media(orientation:portrait) and (max-height:575px){
+ #air{top:99px}
+ #airText{display:block;font-size:11.5px;line-height:1.4}
+ #flapModes button{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:580px){
+ #air{top:52px;display:flex;align-items:center;gap:21px;width:calc(100% - var(--pad) * 2);max-width:none}
+ #layers{gap:17px}
+ #layers button{height:29px;font-size:12px}
+ #airText{margin:0;display:block;max-width:45%;font-size:11px;line-height:1.45}
+ .statePane strong{font-size:12px}
+ .statePane span{font-size:11px}
+ .airMark span{font-size:11px}
+ #drs>b{font-size:12px}
+ #flapModes{--head:36px;width:142px}
+ #flapModes button{font-size:12px}
+ body[data-mode=wind] #spin,body[data-mode=wind] #view span,body[data-mode=wind] #view i{display:none}
+}
+@media(orientation:landscape) and (max-width:770px){
+ #layers{gap:14px}
+ #air{gap:14px}
+ #drs>b{display:none}
+ #drs{gap:5px}
+ #flapModes{width:128px}
+ body[data-mode=wind] #speedControl{width:36vw;min-width:174px}
+}
+@media(orientation:landscape) and (max-width:605px){
+ #layers button span{display:none}
+ #airText{font-size:10px}
+ .statePane span{font-size:10px}
+ #flapModes{width:117px}
+ #flapModes button{font-size:11px}
+ body[data-mode=wind] #speedControl{min-width:138px}
+ body[data-mode=wind] #dock{padding-inline:3px}
+}
+@media(prefers-reduced-motion:reduce){
+ #flapModes .selection,#pointers,#pointers.visible{transition:none}
+}

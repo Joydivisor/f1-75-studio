@@ -1,6 +1,5 @@
 import {ink} from './ink.js'
-// An empty removable shell with an opaque visor. It is an accessory and
-// provides a reference for the cockpit clearances, not a driver mesh.
+// Independently explodable helmet. The balaclava belongs to the suited body.
 export function buildHelmet(K){
  const {T,part,M,mat,tube,box,cyl,surf,decal,label,row}=K
  const p=part('cockpit','helmet','头盔与镜片','Helmet and visor',[-.31,.79,.14])

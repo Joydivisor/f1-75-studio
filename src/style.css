@@ -141,9 +141,6 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 .change i::after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform .3s var(--ease)}
 .change[aria-checked=true] i{background:var(--red)}
 .change[aria-checked=true] i::after{transform:translateX(16px)}
-#drs{font-weight:670;letter-spacing:.045em;gap:12px}
-#drs i{background:#ffffff42}
-#drs[aria-checked=true] i{background:#22bc78}
 
 /* Context menus */
 .pop,#panel{background:var(--fog);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:blur(42px) saturate(150%);backdrop-filter:blur(42px) saturate(150%);border-radius:25px}
@@ -334,7 +331,7 @@ noscript p{position:fixed;inset:0;z-index:20;display:grid;place-items:center;bac
  .stops{height:24px}
  #speedControl{gap:16px}
  #dock .orbit{width:22px;height:22px}
- body:not([data-mode=car]):not(.drawer) #dock #spin,body:not([data-mode=car]):not(.drawer) #dock #view span,body:not([data-mode=car]):not(.drawer) #dock #view i{display:inline-flex}
+ body[data-mode=parts]:not(.drawer) #dock #spin,body[data-mode=parts]:not(.drawer) #dock #view span,body[data-mode=parts]:not(.drawer) #dock #view i{display:inline-flex}
  .pop,body:not([data-mode=car]) .pop{left:0;transform:none;width:calc(100vw - var(--pad)*2);max-width:375px;max-height:calc(100dvh - 217px - env(safe-area-inset-top) - env(safe-area-inset-bottom));transform-origin:20% 100%;padding:13px;border-radius:23px}
  #realHold{top:auto;bottom:calc(var(--down) + var(--controls) + 25px)}
  #lookPanel{max-width:calc(100vw - 2 * var(--pad))}
@@ -445,7 +442,6 @@ noscript p{position:fixed;inset:0;z-index:20;display:grid;place-items:center;bac
  #speedControl label{min-width:55px;gap:3px}
  #speedControl label span{font-size:9px}
  #velocity{font-size:14px}
- #drs{font-size:12px;gap:6px}
  .drawer #pilot{display:none}
  .drawer #tools{display:none}
  .drawer #panel{width:47vw}

@@ -4,6 +4,9 @@
 // https://www.formula1.com/en/latest/article/tech-tuesday-analysing-red-bull-and-ferraris-clever-floor-inlet-solutions.1J5fMIDq24tSE8N4qWhJ2o
 // https://www.formula1.com/en/latest/article/10-things-you-need-to-know-about-the-all-new-2022-f1-%20car.4OLg8DrXyzHzdoGrbqp6ye
 // https://www.formula1.com/en/latest/article/f1-glossary-a-e.1MFONigMlQSbSQtpP7YCy2.1MFONigMlQSbSQtpP7YCy2
+// https://www.formula1.com/en/latest/article/analysis-ferrari-sidepods-hint-at-unique-direction-for-f1-75.7CoDEDU1HKSZHZmv6Ri3eM
+// https://www.formula1.com/en/latest/article/why-have-the-f1-teams-taken-such-unique-design-routes-and-what-are-the-big.7rTu6ggQjukx0zHqsQC8fa
+// https://www.f1technical.net/features/20279
 // Flow visualisation precomputation. Read the actual assembled export. Units m.
 import fs from 'node:fs'
 import * as T from 'three'
@@ -74,6 +77,11 @@ export function voxelise(mesh,h=.02,open=false){
   const nx=round(9.60/h),ny=round(2.24/h),nz=round(2.24/h),N=nx*ny*nz
   const stepY=nx,stepZ=nx*ny
   const blocked=new Uint8Array(N)
+  const gills=new Uint16Array(nx*nz)
+  function vent(x,y,z){
+    const n=floor((x+4.8)/h)+nx*floor(Math.abs(z)/h)
+    gills[n]=max(gills[n],floor(y/h)+1)
+  }
   const scale=1/h
   // Long triangles are split along the longest axis. Their final AABBs
   // conservatively cover every touched cell, including thin wing skins.
@@ -104,6 +112,9 @@ export function voxelise(mesh,h=.02,open=false){
   }
   const temp=new T.Vector3()
   triangles(mesh,(x,y,z,X,Y,Z,U,V,W,id)=>{
+    if(id==='gillsL'||id==='gillsR'){
+      vent(x,y,z);vent(X,Y,Z);vent(U,V,W)
+    }
     if(open&&moving(id)){
       movePart(1,id,temp,temp.set(x,y,z));x=temp.x;y=temp.y
       movePart(1,id,temp,temp.set(X,Y,Z));X=temp.x;Y=temp.y
@@ -127,7 +138,41 @@ export function voxelise(mesh,h=.02,open=false){
     if(i<N-stepZ&&!blocked[i+stepZ]){blocked[i+stepZ]=2;queue[count++]=i+stepZ}
   }
   for(let i=0;i<N;i++)blocked[i]=+(blocked[i]!==2)
-  return {nx,ny,nz,N,stepY,stepZ,h,blocked,open}
+  return {nx,ny,nz,N,stepY,stepZ,h,blocked,open,gills}
+}
+// A radiator is a porous boundary, not a wall. The GLB closes the back
+// of each duct with a heat-exchanger face at x=-.561. Remove flow in the
+// last connected air cells ahead of it, then return the SAME amount just
+// above the actual louvre meshes. The core and internal circuit are not
+// resolved. There is no cooling source on levels too coarse for the duct.
+function cooling(grid,rhs){
+  const {nx,ny,nz,stepY:Y,stepZ:Z,h,blocked:b,gills}=grid
+  if(h>.04)return
+  const mouth=[],outlet=[]
+  for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){
+    const x=(i+.5)*h-4.8,z=(k+.5)*h
+    const top=gills[i+k*nx]
+    if(top){
+      for(let j=top;j<min(ny-2,top+3);j++){
+        const n=i+Y*j+Z*k
+        if(!b[n]&&!b[n+Y]&&b[n-Y]){outlet.push(n);break}
+      }
+    }
+    if(x<-.641||x>=-.574||z<.341||z>.588)continue
+    for(let j=0;j<ny;j++){
+      const y=(j+.5)*h,n=i+Y*j+Z*k
+      if(y>=.499&&y<.556&&!b[n]&&!b[n-1]&&b[n+1])mouth.push(n)
+    }
+  }
+  if(!mouth.length||!outlet.length){
+    if(h<=.02)throw Error('Cannot resolve the cooling circuit')
+    return
+  }
+  // Dimensionless face flux for an assumed capture area of .006 m²
+  // per side. This input controls the visualisation, not a measured rate.
+  const flux=.006/(h*h)
+  for(const n of mouth)rhs[n]-=flux/mouth.length
+  for(const n of outlet)rhs[n]+=flux/outlet.length
 }
 const cubic=(a,b,x)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 // Prescribe circulation around the inverted foils plus wake rotation,
@@ -160,7 +205,7 @@ function initial(x,y,z,open,out){
   }
   if(x>.3&&z<1.82&&y<2){
     const rear=cubic(1.26,2.46,x)*(1-cubic(3.41,5.03,x))
-    const flap=open?.49:1
+    const flap=open?.245:1
     const t=max(0,x-2.34)
     const neck=.876+min(.35,(x-2.18)*.31)*flap
     const wing=g((x-2.19)/.432)*g((z-.156)/.507)
@@ -175,7 +220,9 @@ function initial(x,y,z,open,out){
     const roll=1.05*(.57+flap*.43)*rear*exp(-r2/.216)
     v-=roll*dz;w+=roll*dy
     const centre=g((z-.112)/.53)*g((y-gy)/.56)
-    v+=(.167+.29*flap)*rear*centre
+    // With the flap unloaded, the beam wing and diffuser still turn the
+    // lower wake. Do not flatten that flow together with the upper plume.
+    v+=(.077+.391*flap)*rear*centre
     // Keep entrainment through the diffuser exit visible in the lower wake.
     v+=.252*rear*g((z-.154)/.348)*g((y-.28-.205*t)/.229)
     w-=.103*rear*g((z-.759)/.303)*g((y-.355-.108*t)/.327)
@@ -213,6 +260,7 @@ export function solve(grid,coarse,iters=60){
     inv[n]=1/deg
     count++
   }
+  cooling(grid,f)
   const relax=h>.07?1.82:h>.03?1.89:1.92
   let err
   for(let k=0;k<iters;k++){

@@ -1,4 +1,5 @@
 import {build} from './model.js'
+import {studyUI} from './air-study.js'
 import {viewer} from './viewer.js'
 import {icon,initIcons} from './icons.js'
 import {tour} from './tour.js'
@@ -25,11 +26,7 @@ const macroById=id=>macros.find(m=>m.id===id)
 const photoId=shot=>Object.keys(shots).find(id=>shots[id]===shot)
 const thumb=key=>previews[key]?'<img draggable="false" alt="" src="'+previews[key]+'">':''
 const drsParts=['drs','drsDrive','rearMain','wingPylons','rearEnd']
-const windLabels={
- all:'气流绕过前轮，沿侧箱向车尾汇拢。',
- floor:'空气在车底窄处加速，从扩散器向上流出。',
- wing:'前翼引导来流，后翼把尾流向上抬。'
-}
+const air=studyUI()
 let K,V,state={},mode='car',current='',selected=null,section='',tab='groups',tourIndex=0
 let poseKey='iso',popup='',recent=8,query='',hoverTimer=0,hit=null
 let restore=null,activeCode='C4',showHelmet=true,overMenu=false
@@ -37,9 +34,9 @@ function hideHover(){
  clearTimeout(hoverTimer);hit=null;$('hover').hidden=true
 }
 function hover(p,e){
- if(popup||mode==='wind'||state.inside||state.solo||e.clientX<14||e.clientY<75||e.clientY>innerHeight-58)return hideHover()
+ if(popup||state.inside||state.solo||e.clientX<14||e.clientY<75||e.clientY>innerHeight-58)return hideHover()
  const el=$('hover'),r=screen.getBoundingClientRect()
- const label=mode==='car'&&panel.hidden&&!state.focus&&!state.cut?'拆解':p.userData.zh
+ const label=mode==='wind'?({front:'前翼',side:'侧箱',floor:'底板',rear:'后翼 · DRS'})[p]:mode==='car'&&panel.hidden&&!state.focus&&!state.cut?'拆解':p.userData.zh
  if(hit!==label){
    hideHover();hit=label;text(el,label)
    hoverTimer=setTimeout(()=>{if(hit===label){el.hidden=false;position()}},220)
@@ -52,9 +49,7 @@ function hover(p,e){
 }
 function setDrsSwitches(){
  for(const b of all('[data-drs]'))attr(b,'aria-checked',!!state.flap)
- if(mode==='wind'){
-   text($('airText'),state.flap&&state.layer!=='floor'?'襟翼打开，浅蓝色流线穿过翼缝。':state.wingClose?'襟翼合上，气流向上偏转得更明显。':windLabels[state.layer]||'')
- }
+ air.apply(state)
 }
 function choosePose(key){
  poseKey=key
@@ -86,14 +81,14 @@ function update(s){
  togg(body,'isHome',s.view==='iso'&&!s.scope&&!s.solo&&!s.cut&&!s.goal&&!s.inside&&!s.shot&&!s.macro)
  togg(body,'closeView',s.inside||s.macro||s.shot||s.cut||s.solo||s.scope||s.focus||current==='story')
  togg(body,'near',s.inside||s.macro||s.shot||s.cut||s.focus&&!s.scope&&!s.solo&&s.goal===0||current==='story')
- if(s.flap!==previous.flap||s.layer!==previous.layer||s.wind!==previous.wind||s.wingClose!==previous.wingClose)setDrsSwitches()
+ if(s.flap!==previous.flap||s.layer!==previous.layer||s.wind!==previous.wind||s.pair!==previous.pair)setDrsSwitches()
  if(s.paused!==previous.paused){
    $('play').innerHTML=icon(s.paused?'play':'pause')
    attr($('play'),'aria-label',s.paused?'播放气流':'暂停气流')
  }
  if(s.airSpeed!==previous.airSpeed)labelSpeed()
  if(s.layer!==previous.layer||s.wind!==previous.wind)for(const b of all('[data-layer]'))flag(b,b.dataset.layer===s.layer)
- $('helmet').disabled=!!s.inside||s.macro?.id==='wheel'
+ $('helmet').disabled=!!s.inside||s.macro?.id==='wheel'||s.macro?.id==='suit'||s.macro?.id==='hands'
  $('rearFlap').disabled=!!s.inside
  const shot=s.shot
  hold.hidden=!shot||!panel.hidden||mode!=='car'
@@ -119,7 +114,8 @@ function setMode(value){
  const wind=value==='wind'
  $('modes').style.setProperty('--i',{car:0,parts:1,wind:2}[value])
  for(const b of all('#modes button'))flag(b,b.dataset.mode===value)
- $('air').hidden=$('drs').hidden=$('speedControl').hidden=!wind
+ $('air').hidden=$('speedControl').hidden=!wind
+ if(!wind)$('drs').hidden=true
  $('catalog').hidden=wind
  $('spread').hidden=value!=='parts'
  $('viewPanel').querySelector('.miniTabs').hidden=value!=='car'||!panel.hidden
@@ -375,6 +371,11 @@ function readDeepLink(){
  const m=hash.match(/^photo-(\d+)(?:-day)?$/)
  const part=hash.match(/^part-(?:D\d+-)?(\w+)$/)
  if(hash==='wind'||hash==='parts'||hash==='car')switchMode(hash)
+ else if(/^wind-(front|side|floor|rear|drs|pair)$/.test(hash)){
+   const key=hash.slice(5),pair=key==='pair'||key==='drs'
+   dismissPanel();setMode('wind');V.windMode(true,pair?'rear':key,pair)
+ }
+ else if(hash==='driver'){switchMode('car');detail(lookup('driver'),'isolated')}
  else if(hash==='drs'||hash==='crest')inspect(hash)
  else if(hash.startsWith('macro-'))inspect(hash.slice(6))
  else if(hash==='materials')popover('view'),showMenuTab('closeups')
@@ -413,6 +414,7 @@ function shortcuts(e){
  if(e.altKey||e.ctrlKey||e.metaKey||dialog.open)return
  if(e.key==='Escape'){
   if(popup)closeMenu(true)
+  else if(state.pair)V.windMode(true,'rear')
   else if($('search')&&document.activeElement===$('search')&&$('search').value)return
   else if(!panel.hidden)closePanel()
   else if(mode!=='car')switchMode('car')
@@ -453,6 +455,12 @@ function bind(){
  for(const b of all('[data-macro]'))b.onclick=()=>inspect(b.dataset.macro)
  for(const b of all('[data-tire]'))b.onclick=()=>setTire(b.dataset.tire)
  for(const b of all('[data-layer]'))b.onclick=()=>{closeMenu();V.windMode(true,b.dataset.layer)}
+ for(const b of all('#flapModes [data-flow]'))b.onclick=()=>{
+   closeMenu()
+   const chosen=b.dataset.flow
+   if(chosen==='pair')V.windMode(true,'rear',true)
+   else V.setWing(chosen==='open')
+ }
  $('helmet').onclick=()=>helmet(!showHelmet)
  $('play').onclick=()=>setPlayback(!state.paused)
  $('speed').oninput=e=>{V.windSpeed(+e.target.value)}
@@ -539,7 +547,7 @@ function bind(){
 function start(){
  try{
   K=build()
-  V=viewer(K,canvas,{panel:()=>!panel.hidden,disassembled:()=>mode==='parts',
+  V=viewer(K,canvas,{air,panel:()=>!panel.hidden,disassembled:()=>mode==='parts',
     state:update,pose:choosePose,spin:on=>pressed('spin',on),
     over:hover,out:hideHover,select:pick,scale:zoomClass,photoSize})
   setMode('car')

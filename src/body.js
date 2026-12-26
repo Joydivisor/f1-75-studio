@@ -1,10 +1,11 @@
 import {ink} from './ink.js'
 import {finPrint} from './anniversary.js'
 import {eyewear,freight,scudetto,jet,bearings,plugs} from './pod-ink.js'
+import {santanderStacked,richardMille,mahle,pirelli150} from './livery-marks.js'
 const pi=Math.PI, mix=(a,b,u)=>a+(b-a)*u, pow=(x,f)=>Math.sign(x)*Math.pow(Math.abs(x),f)
 export function buildBody(K){
  const {T,M,mat,mesh,box,cyl,tube,surf,decal,label,part,row}=K
- const {number,shell,santander,aws,santanderIcon,omr,velas,palantir}=ink(K)
+ const {number,shell,santander,aws,omr,velas,palantir}=ink(K)
  const obs=mat(0x090b0d,.9,.05),joint=mat(0x4c080d,.5,.07)
  const seam=(p,f,n=40,r=.0012,m=joint)=>tube(p,m,Array.from({length:n+1},(_,i)=>f(i/n)),r,n,5)
  const nose=part('chassis','nose','鼻锥','Nose cone',[-.34,.02,0])
@@ -67,16 +68,51 @@ export function buildBody(K){
    surf(p,x<-3?M.red:M.carbon,76,2,(u,v)=>{let a=point(x,u*2*pi);return [x,mix(a[1],.5*(point(x,0)[1]+point(x,pi)[1]),v),a[2]*(1-v)]})
    if(x>-3)seam(p,v=>point(x,v*pi*2,.0005),76,.0011,M.black)
  }
- for(const x of [-2.534,-1.949,-1.13,-.954])seam(x<join?nose:tub,v=>point(x,(v-.5)*3.91,.0003),56,.00075)
+ for(const x of [-2.673,-1.949,-1.09,-.936])seam(x<join?nose:tub,v=>point(x,(v-.5)*3.91,.0003),56,.00052)
  const top=(p,f,x0,x1,k)=>decal(p,f,(u,v)=>atZ(mix(x0,x1,v),(u-.5)*k,.00085),768,512,42,32)
- top(nose,(c,w,h)=>scudetto(c,w,h,true),-2.931,-2.871,.034)
- top(nose,(c,w,h)=>{
-  c.save();c.translate(.355*w,0);santanderIcon(c,.29*w,.59*h);c.restore()
-  c.save();c.translate(0,.63*h);label('Santander','#fff','bold 150px Arial')(c,w,h*.36);c.restore()
- },-2.845,-2.69,.191)
- top(nose,label('MAHLE','#fff','900 160px Arial'),-2.658,-2.58,.194)
- top(nose,label('PIRELLI  150','#fff','bold italic 160px Arial'),-2.568,-2.518,.172)
- top(nose,label('RICHARD MILLE'),-2.50,-2.455,.19)
+ // Unroll the crown in millimetres. One table follows the rising spine,
+ // the others run across it. Uniform angle steps stretch the outer glyphs.
+ function arc(fn,count){
+   const pts=[fn(0)],ds=[0]
+   for(let i=1;i<=count;i++){
+     const p=fn(i/count),q=pts[i-1]
+     ds.push(ds[i-1]+Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]))
+     pts.push(p)
+   }
+   return d=>{
+     let a=0,b=count
+     while(b-a>1){
+       const m=(a+b)>>1
+       if(ds[m]<d)a=m;else b=m
+     }
+     const t=T.MathUtils.clamp((d-ds[a])/(ds[b]-ds[a]),0,1)
+     return pts[a].map((k,i)=>mix(k,pts[b][i],t))
+   }
+ }
+ function crownPrint(draw,x0,width,height,w,h){
+   const along=arc(u=>point(x0+height*u,0),72)
+   const belts=Array.from({length:33},(_,i)=>{
+     const [x]=along(i*height/32)
+     const cap=point(x,0,.00106)[1]
+     const slope=(point(x+.001,0)[1]-point(x-.001,0)[1])/.002
+     const around=arc(u=>point(x,u*1.34,.00106),116)
+     // Lay out each baseline in the tangent plane of the nose. Otherwise
+     // the outer letters would run down the rolled edges in front view.
+     return d=>{
+       const p=around(d),dx=.91*(cap-p[1])*slope/(1+slope*slope)
+       return atZ(x+dx,p[2],.00106)
+     }
+   })
+   return decal(nose,draw,(u,v)=>{
+     const p=belts[Math.round(v*32)](Math.abs(u-.5)*width)
+     return [p[0],p[1],u<.5?-p[2]:p[2]]
+   },w,h,42,32)
+ }
+ crownPrint((c,w,h)=>scudetto(c,w,h,true),-2.929,.036,.0574,384,612)
+ crownPrint(santanderStacked,-2.819,.201,.1232,1024,628)
+ crownPrint(mahle,-2.661,.210,.0471,896,202)
+ crownPrint(pirelli150,-2.586,.198,.034,1024,176)
+ crownPrint(richardMille,-2.506,.213,.0168,1080,86)
  top(nose,palantir,-2.442,-2.373,.213)
  top(nose,aws,-2.353,-2.227,.127)
  top(nose,shell,-2.212,-2.013,.226)
@@ -84,7 +120,18 @@ export function buildBody(K){
  top(tub,velas,-1.585,-1.43,.304)
  for(const s of [-1,1]){
    const sideLabel=(p,f,x0,x1,a0,a1)=>decal(p,f,(u,v)=>point(mix(x0,x1,s>0?u:1-u),s*mix(a1,a0,v),.0012),768,256,44,17)
-   sideLabel(nose,santander,-2.74,-2.29,1.045,1.82)
+   // The printed baseline on the nose rises more gently than the
+   // top body line. Solve for each print point in its inclined plane.
+   const sidePrint=(x,y,d)=>{
+     const [w,l,h]=row(sections,x),f=exponent(x)
+     const t=T.MathUtils.clamp((2*y-h-l)/(h-l),-.999,.999)
+     return [x,y,s*(w*(1-Math.abs(t)**(2/f))**(f*.5)+d)]
+   }
+   decal(nose,santander,(u,v)=>{
+     const a=(u-.5)*s*.381,b=(v-.5)*.0697
+     const x=-2.411+.982*a-.17*b,y=.397+.173*a+.962*b
+     return sidePrint(x,y,.00132)
+   },1280,234,44,17)
    sideLabel(nose,(c,w,h)=>{
      c.scale(w/171,h/96);c.strokeStyle='#edeae5';c.lineWidth=5
      for(const x of [52,119]){c.beginPath();c.arc(x,48,41,0,pi*2);c.stroke()}
@@ -92,12 +139,12 @@ export function buildBody(K){
    },-2.045,-1.915,1.184,1.57)
    sideLabel(nose,(c,w,h)=>{c.fillStyle='#d5ef24';c.beginPath();c.ellipse(w/2,h/2,w*.465,h*.459,0,0,7);c.fill();c.fillStyle='#081010';c.fillRect(w*.34,h*.29,w*.32,h*.42)},-2.031,-1.982,.57,.94)
    const tubMark=(fn,x0,x1,y0,y1,dy=.014)=>decal(tub,fn,(u,v)=>{
-    const x=mix(x0,x1,s>0?u:1-u),[,l,h]=row(sections,x)
+    const x=mix(x0,x1,s>0?u:1-u)
     const yy=mix(y0,y1,v)+dy*((x-x0)/(x1-x0)-.5)
-    return point(x,s*Math.acos(pow(T.MathUtils.clamp((yy-(h+l)*.5)*2/(h-l),-.988,.988),1/exponent(x))),.0014)
-   },768,480,44,27)
-   tubMark(label('RICHARD MILLE','#fff','bold 152px Arial'),-1.588,-1.093,.548,.603,.012)
-   tubMark(scudetto,-1.079,-.94,.415,.598,0)
+    return sidePrint(x,yy,.00115)
+   },fn===scudetto?672:768,fn===scudetto?910:384,44,27)
+   tubMark(richardMille,-1.568,-1.102,.557,.594,.012)
+   tubMark(scudetto,-1.079,-.946,.416,.596,0)
    tubMark(omr,-1.39,-1.234,.444,.517)
    // Leave the bottom of the tub in exposed laminate.
    surf(tub,M.carbon,90,18,(u,v)=>{
@@ -418,7 +465,19 @@ function buildCowling(K){
  function side(x,y,s,off=0){
    const {h,b,cs}=section(x)
    y=clamp(y,b,h)
-   return [x,y,s*(row(cs,y)[0]+off)]
+   let z=row(cs,y)[0]
+   // The upper return of the sidepod rolls into a much narrower flank.
+   // The louvres and the printed panel must meet on the same surface.
+   // Cameras 5, 6, 7 and 8 constrain the depth at both edges of the print.
+   if(x>.545&&x<1.743&&y>.35&&y<.78){
+     const strip=y+.033*(x-1.275)
+     const eased=K.T.MathUtils.smootherstep
+     const fade=eased(x,.545,.97)*(1-eased(x,1.58,1.743))
+       *eased(strip,.366,.54)*(1-eased(strip,.635,.754))
+     const roll=.174-.16*(x-1)-.642*(y-.55)-.87*(strip-.584)**2
+     z=mix(z,Math.max(.0093,roll),fade)
+   }
+   return [x,y,s*(z+off)]
  }
  const hoodPoint=(x,t,s,d=0)=>{const {h,b}=section(x);return side(x,mix(h,b,t),s,d)}
  const first=.087,step=.095,last=first+9*step
@@ -497,7 +556,17 @@ function buildCowling(K){
   },w,h,86,45)
   finPrint(K,hood,side,section,s)
   paint(number,1.223,1.562,.641,.822,896,512,.0021,-.013)
-  paint((c,w,h)=>santander(c,w,h,true),.934,1.616,.55,.648,1280,238,.002,-.011)
+  // Keep the wordmark square to the sloping flank. At the centre, U follows
+  // the longitudinal baseline and V = normal × U. Project that metric grid
+  // onto the rolled shoulder so oblique views retain the stroke widths.
+  const normal=new K.T.Vector3(.16,.642,1).normalize()
+  const across=new K.T.Vector3(1,-.033,-.16+.033*.642).normalize()
+  const up=normal.cross(across).normalize()
+  const logo=decal(hood,santander,(u,v)=>{
+    const a=(u-.5)*s*.673,b=(v-.5)*.12306
+    return side(1.275+across.x*a+up.x*b,.584+across.y*a+up.y*b,s,.0015)
+  },1680,308,86,45)
+  logo.material.name='Santander · '+(s>0?'port':'starboard')
   for(const x of [.285,1.619]){
    etch(hood,a=>hoodPoint(x,.049+a*.816,s,.001),64,.00077)
    for(let t of [.163,.66])cyl(hood,M.dark,hoodPoint(x,t,s,.0015),.0034,.0026,'z',12)

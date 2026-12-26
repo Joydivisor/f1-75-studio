@@ -1,4 +1,5 @@
 import {refineStories} from './stories.js'
+import {buildDriver} from './driver.js'
 import {buildHelmet} from './helmet.js'
 import {createKit} from './kit.js'
 import {buildBody} from './body.js'
@@ -10,7 +11,7 @@ import {buildPower} from './power.js'
 export function build(){
  const K=createKit()
  buildBody(K);buildWings(K);buildFloor(K);buildWheels(K)
- buildPower(K);buildCockpit(K);buildHelmet(K)
+ buildPower(K);buildCockpit(K);buildHelmet(K);buildDriver(K)
  // Conform the footwell to the actual tunnel roof. Both are defined in
  // car coordinates. Smoothed maximum keeps a rounded transition.
  const cell=K.parts.find(p=>p.name==='monocoque')
