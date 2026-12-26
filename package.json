@@ -1,0 +1,33 @@
+{
+  "name": "creatives",
+  "version": "1.0.0",
+  "description": "APEX 弯道档案 · Ferrari F1-75 法国站影棚",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "bake": "node tools/bake.mjs 384",
+    "dimensions": "node tools/dimensions.mjs",
+    "export": "node tools/export.mjs",
+    "wind": "node tools/wind/build.mjs",
+    "test:wind": "node tools/wind/build.mjs --check",
+    "contact": "node tools/contact.mjs 384",
+    "views": "node tools/views.mjs",
+    "webshots": "node tools/render-matches.mjs --width=2390 --ss=1.5",
+    "outlines": "node tools/contours.mjs",
+    "registration": "node tools/registration.mjs",
+    "test": "node tools/verify.cjs",
+    "proof": "node tools/proof.cjs --final --motion home parts expanded wind floorflow wingflow drs home macro-crest macro-wheel angle-driver home catalog story story1 close home swipe duo follow",
+    "rebuild": "npm run bake && npm run dimensions && npm run export && npm run wind && npm run contact && npm run views && npm run build && npm run webshots && npm run outlines && npm run registration && npm test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.25.11",
+    "three": "^0.180.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

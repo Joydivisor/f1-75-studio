@@ -1,0 +1,10 @@
+[
+ {"id":"crest","title":"75 周年标志","part":"bonnet","eye":[0.34,1.035,1.28],"target":[0.49,0.914,0.064],"mm":78},
+ {"id":"paint","title":"侧箱红漆","part":"podR","eye":[-0.892,1.046,2.05],"target":[-0.054,0.516,0.713],"mm":52},
+ {"id":"inlet","title":"侧箱进气口","part":"podR","eye":[-1.55,0.807,1.123],"target":[-0.812,0.531,0.504],"mm":48},
+ {"id":"gills","title":"散热鳃","part":"cowlGillR","eye":[1.33,1.259,1.303],"target":[0.648,0.64,0.276],"mm":76},
+ {"id":"rubber","title":"胎面与胎肩","part":"tireFR","eye":[-2.64,1.138,1.73],"target":[-1.938,0.578,0.939],"mm":73},
+ {"id":"wing","title":"前翼碳纤维","part":"wingMain","eye":[-3.388,0.907,0.759],"target":[-2.691,0.211,0.397],"mm":78},
+ {"id":"drs","title":"DRS 连杆","part":"drsDrive","eye":[2.425,1.396,0.799],"target":[2.119,0.922,0],"mm":81},
+ {"id":"wheel","title":"方向盘","part":"steeringWheel","eye":[-0.195,0.704,0.008],"target":[-0.56,0.543,0],"mm":39}
+]

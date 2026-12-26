@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f8">
+<meta name="color-scheme" content="light">
+<meta name="description" content="旋转、拆解法拉利 F1-75，在风洞中观察 2022 年的气动设计。">
+<title>Ferrari F1-75 · APEX 弯道档案</title>
+<meta property="og:title" content="Ferrari F1-75 · APEX 弯道档案">
+<meta property="og:description" content="2022 法国大奖赛 · 旋转赛车，拆开 129 个部件，跟随气流穿过前翼、底板和后翼。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:url" content="https://joydivisor.github.io/f1-75-studio/">
+<meta property="og:image" content="https://joydivisor.github.io/f1-75-studio/preview/studio/home.jpg">
+<meta property="og:image:alt" content="影棚中的 16 号法拉利 F1-75">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath fill='%23ed261d' d='M0 29 21 3h11L13 29ZM19 29 32 11l6 18Z'/%3E%3C/svg%3E">
+<style>/*APPSTYLE*/</style>
+</head>
+<body data-mode="car">
+<div id="paper" aria-hidden="true"></div>
+<header id="top">
+ <button class="apex" id="home" title="回到整车" aria-label="APEX 弯道档案 · 回到整车">
+  <svg viewBox="0 0 152 29" aria-hidden="true">
+   <path fill="#ed231e" d="M0 27 21 2h12L12.6 27Zm17.8 0L32.6 8.6 39 27Z"/>
+   <g fill="currentColor" transform="translate(47 2) skewX(-14)">
+    <path fill-rule="evenodd" d="M0 0h22q10.2 0 10.2 8.95T22 17.9H9V25H0Zm9 6.45v5.1h11.7q2.85 0 2.85-2.54 0-2.56-2.85-2.56Z"/>
+    <path d="M35.6 0H66v6.25H44.4v3.3h19.1v5.55H44.4v3.65h21.3V25H35.6Z"/>
+    <path d="M66.9 0h11.4l6.8 7.05L91.95 0H103L90.5 12.4 103.25 25h-11.5L84.8 17.8 77.71 25H66.45l12.9-12.6Z"/>
+   </g>
+  </svg>
+ </button>
+ <nav id="modes" aria-label="展示模式" class="segments">
+  <span class="selection"></span>
+  <button id="whole" data-mode="car" data-icon="car" aria-pressed="true">整车</button>
+  <button id="explode" data-mode="parts" data-icon="layers" aria-pressed="false">拆解</button>
+  <button id="wind" data-mode="wind" data-icon="wind" aria-pressed="false">风洞</button>
+ </nav>
+ <div class="utilities">
+  <button id="compare" data-icon="compare" aria-label="实车对照"><span>实车对照</span></button>
+  <button id="full" data-icon="full" title="全屏" aria-label="全屏"></button>
+ </div>
+</header>
+<main id="workspace">
+ <div id="screen">
+  <canvas id="model" tabindex="0" aria-label="法拉利 F1-75 三维模型。拖动旋转，滚轮或双指缩放，点击赛车拆解。"></canvas>
+  <div id="realFrame" hidden><img id="realView" draggable="false" alt=""><small>© nabtifal · CC BY 2.0</small></div>
+  <div id="hover" hidden></div>
+ </div>
+ <section id="hero" class="face">
+  <div class="constructor"><i class="italy"></i>SCUDERIA FERRARI</div>
+  <h1 aria-label="F1-75">
+   <svg viewBox="0 0 360 68" aria-hidden="true" fill="currentColor">
+    <g transform="translate(17 1) skewX(-14)">
+     <path d="M0 66V23C0 8 8.2 0 25.2 0H88L81 15H28.6Q20.5 15 20.5 22.3v3.8h56.2l-7.2 14.6h-49V66Z"/>
+     <path d="M93.4 0H131v66h-20.9V15.8H86Z"/>
+     <path d="M142 27.2h39l-4.7 13.7H137Z"/>
+     <path d="M189.3 0h73.5v10q0 5.7-6.2 11.3L207.6 66h-29.2l57-50.2H182Z"/>
+     <path d="M272.3 0h68.3l-6.9 14.9H290v10h25.1q24.1 0 24.1 19.8Q339.2 66 312 66h-57l7.4-15.4H311q8.1 0 8.1-6 0-5.6-8-5.6h-38.8Z"/>
+    </g>
+   </svg>
+  </h1>
+ </section>
+ <section id="air" class="face" aria-label="观察区域" hidden>
+  <nav id="layers">
+   <button data-layer="all" aria-pressed="true">全车</button>
+   <button data-layer="floor" aria-pressed="false">底板</button>
+   <button data-layer="wing" aria-pressed="false">前后翼</button>
+  </nav>
+  <p id="airText"></p>
+ </section>
+ <button id="realHold" hidden aria-pressed="false"></button>
+ <div id="footer">
+  <div id="pilot">
+   <svg viewBox="0 0 72 42" fill="currentColor" aria-hidden="true">
+    <g transform="translate(10 1) skewX(-14)">
+     <path d="M0 9 12.5 0H23v40H11V12.7L0 20.4Z"/>
+     <path fill-rule="evenodd" d="M63 0v8.8H45q-7.8 0-7.8 9.1 4.8-4 11.75-4Q64 13.9 64 26.8T45.12 40.5Q25 40.5 25 22.4 25 0 46.3 0ZM37.5 26.7q0 5 7.24 5 7.53 0 7.53-5.06 0-4.75-7.5-4.75t-7.27 4.81Z"/>
+    </g>
+   </svg>
+   <div><strong>Charles Leclerc</strong><span><i></i>2022 法国大奖赛</span></div>
+  </div>
+  <div id="tools">
+   <div id="dock">
+    <button id="view" data-icon="cube" aria-label="视角" aria-controls="viewPanel" aria-expanded="false"><span>视角</span><i data-icon="angle"></i></button>
+    <b></b>
+    <button id="spin" data-icon="orbit" aria-pressed="false" aria-label="自动旋转" data-tip="自动旋转"></button>
+    <button id="reset" data-icon="reset" aria-label="视角复位" data-tip="视角复位"></button>
+    <b class="optional"></b>
+    <button id="look" class="optional" data-icon="sliders" aria-label="外观" aria-expanded="false" aria-controls="lookPanel" data-tip="外观"></button>
+   </div>
+   <section id="viewPanel" class="pop" aria-label="视角" hidden>
+    <div class="miniTabs">
+     <button data-menu="poses" aria-pressed="true">视角</button>
+     <button data-menu="closeups" aria-pressed="false">特写</button>
+    </div>
+    <div id="poses" class="tiles"></div>
+    <div id="closeups" class="tiles" hidden></div>
+   </section>
+   <section id="lookPanel" class="pop" aria-label="外观" hidden>
+    <h2>轮胎</h2>
+    <div class="compounds">
+     <button data-tire="C2" aria-pressed="false"><i></i>硬胎</button>
+     <button data-tire="C3" aria-pressed="false"><i></i>中性胎</button>
+     <button data-tire="C4" aria-pressed="true"><i></i>软胎</button>
+    </div>
+    <button class="change" id="helmet" role="switch" aria-checked="true">车手头盔<i></i></button>
+    <button class="change" id="rearFlap" data-drs role="switch" aria-checked="false">DRS 后翼<i></i></button>
+   </section>
+  </div>
+  <div id="spread" hidden>
+   <input type="range" id="progress" min="0" max="100" value="0" step="1" aria-label="拆解进度">
+   <div class="stops"><button data-level="0">整车</button><button data-level="53">总成</button><button data-level="100">零件</button></div>
+  </div>
+  <div id="speedControl" hidden>
+   <button id="play" data-icon="pause" aria-label="暂停气流"></button>
+   <input id="speed" type="range" min="80" max="320" value="200" step="5" aria-label="风速">
+   <label for="speed"><output id="velocity">200</output> <span>km/h</span></label>
+  </div>
+  <div class="aux">
+   <button id="catalog" data-icon="catalog" aria-label="部件目录" aria-expanded="false" aria-controls="panel"><span>部件目录</span></button>
+   <button id="drs" class="change" data-drs role="switch" aria-checked="false" hidden>DRS<i></i></button>
+  </div>
+ </div>
+</main>
+<aside id="panel" hidden aria-label="赛车部件">
+ <div id="handle" aria-hidden="true"></div>
+ <div class="drawerHead">
+  <button id="return" data-icon="left" aria-label="返回上一级" hidden></button>
+  <h2 id="breadcrumb"></h2>
+  <button id="find" data-icon="search" aria-label="搜索部件" aria-expanded="false" hidden></button>
+  <button id="close" data-icon="close" aria-label="关闭部件面板"></button>
+ </div>
+ <div id="panelBody"></div>
+</aside>
+<dialog id="gallery" aria-label="实车对照"><iframe id="galleryFrame" title="法国站实车对照"></iframe></dialog>
+<div id="loader"><div class="loading">
+ <svg viewBox="0 0 42 29" aria-hidden="true"><path fill="#ed231e" d="M0 27 21 2h12L12.6 27Zm17.8 0L32.6 8.6 39 27Z"/></svg>
+ <div class="line"></div>
+ <p role="status" class="sr">正在装配 F1-75</p><a href="compare/index.html">实车对照</a>
+</div></div>
+<noscript><p><a href="compare/index.html">打开实车对照</a></p></noscript>
+</body>
+</html>
